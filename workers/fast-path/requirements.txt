@@ -1,13 +1,18 @@
+# Serving-only: what app/main.py (and the modules it imports -- batcher.py,
+# model.py, schemas.py) actually needs at runtime. This is what the
+# Dockerfile installs -- deliberately does NOT include torch/accelerate/
+# datasets/evaluate/scikit-learn/optimum, which are only needed to run
+# train.py/export_onnx.py (see requirements-train.txt for those). Mixing
+# them into one file was fine for local dev (same .venv either way) but
+# meant the Docker image -- and every free-tier host's RAM budget -- paid
+# for the full training toolchain (torch alone pulls in a multi-hundred-MB
+# CUDA stack) just to serve a 23MB int8 ONNX model. Confirmed directly:
+# Render's free tier (512MB) OOM'd loading the image built from the
+# unsplit file; see choices.md.
 fastapi>=0.110,<1.0
 uvicorn[standard]>=0.29,<1.0
 pydantic>=2.6,<3.0
 transformers>=4.40,<5.0
-accelerate>=1.0,<2.0
-datasets>=2.19,<3.0
-torch>=2.2,<3.0
-optimum[onnxruntime]>=2.0,<3.0
 onnxruntime>=1.17,<2.0
-evaluate>=0.4,<1.0
-scikit-learn>=1.4,<2.0
 numpy<2
 prometheus-client>=0.20,<1.0

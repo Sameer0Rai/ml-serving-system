@@ -203,7 +203,11 @@ enforcement), in [week5-chaos.md](load-test/results/week5-chaos.md).
 cd workers/fast-path
 python -m venv .venv
 .venv/Scripts/activate        # .venv/bin/activate on macOS/Linux
-pip install -r requirements.txt
+# requirements.txt is serving-only (what the Docker image installs) --
+# training/exporting needs the extras in requirements-train.txt too (torch,
+# accelerate, datasets, evaluate, scikit-learn, optimum). See that file's
+# comment and choices.md for why they're split.
+pip install -r requirements-train.txt
 
 # Stub run: skips training, just saves an untrained checkpoint so the rest
 # of the pipeline can be built and tested today.
@@ -223,6 +227,9 @@ python export_onnx.py \
 
 uvicorn app.main:app --port 8001
 ```
+
+(Serving alone -- no training/exporting -- only needs `pip install -r
+requirements.txt`, without the `-train` extras above.)
 
 Then:
 

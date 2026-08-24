@@ -1,0 +1,11 @@
+# Extra dependencies needed to run train.py / export_onnx.py, on top of
+# the serving-only requirements.txt. Kept separate so the Docker image
+# (built from requirements.txt alone) never pays for torch's CUDA stack --
+# see requirements.txt's own comment and choices.md.
+-r requirements.txt
+accelerate>=1.0,<2.0
+datasets>=2.19,<3.0
+torch>=2.2,<3.0
+optimum[onnxruntime]>=2.0,<3.0
+evaluate>=0.4,<1.0
+scikit-learn>=1.4,<2.0
