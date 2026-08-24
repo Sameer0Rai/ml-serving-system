@@ -42,6 +42,10 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
     </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
     <!-- Week 5: circuit breaker per worker pool. Retries and the fair-queue
          concurrency cap are hand-rolled (reactor-core Retry, already
          transitive via webflux) rather than pulling in resilience4j-retry

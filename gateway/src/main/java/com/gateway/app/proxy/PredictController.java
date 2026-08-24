@@ -16,6 +16,7 @@ import com.gateway.app.registry.ShadowTrafficService;
 import com.gateway.app.resilience.DeadlineExceededException;
 import com.gateway.app.resilience.WorkerCallPipeline;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import jakarta.validation.Valid;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,7 +55,7 @@ public class PredictController {
 
     @PostMapping("/predict")
     public Mono<ResponseEntity<Object>> predict(
-            @RequestBody PredictRequest request, ServerWebExchange exchange) {
+            @Valid @RequestBody PredictRequest request, ServerWebExchange exchange) {
         AuthenticatedTenant tenant =
                 exchange.getAttribute(AuthenticatedTenant.EXCHANGE_ATTRIBUTE);
         long startNanos = System.nanoTime();
