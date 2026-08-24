@@ -1,7 +1,9 @@
 # Activated via SPRING_PROFILES_ACTIVE=prod for a free-tier, no-credit-card
-# deployment split across Render (this service), Neon/Supabase (Postgres),
-# Upstash (Redis), and Hugging Face Spaces (the two workers) -- see
-# choices.md and README.md's "Free-tier deployment" section. Everything
+# deployment split across Render (this service and both workers),
+# Supabase (Postgres), and Upstash (Redis) -- see choices.md and
+# README.md's "Free-tier deployment" section (Hugging Face Spaces was the
+# original plan for the workers, but Docker Spaces turned out to require a
+# paid plan, so both workers moved to Render too). Everything
 # here reads from environment variables with no defaults on purpose: a
 # missing value should fail loudly at startup, not silently fall back to a
 # local-dev value (gateway/gateway, admin/admin) in a publicly reachable
@@ -38,8 +40,8 @@ gateway:
     username: ${ADMIN_USERNAME}
     password: ${ADMIN_PASSWORD}
   worker-pools:
-    # The public HTTPS URLs Hugging Face Spaces gives each worker Space,
-    # e.g. https://<your-username>-ml-gateway-fast-path.hf.space -- see
-    # README.md's Hugging Face Spaces section.
+    # The public HTTPS URLs Render gives each worker service, e.g.
+    # https://ml-gateway-fast-path.onrender.com -- see README.md's
+    # "Free-tier deployment" section.
     fast-path: ${FAST_PATH_URL}
     slow-path: ${SLOW_PATH_URL}
