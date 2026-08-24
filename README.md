@@ -19,11 +19,15 @@ Three services, live on free-tier infrastructure (expect a **~50s cold
 start** on the first request if a service has been idle — free tiers sleep
 after inactivity and wake on the next request):
 
+None of these three services serve anything at their bare root URL (no
+landing page — they're API-only backends) — click through to the linked
+path below, not the domain itself:
+
 | Service | URL |
 |---|---|
-| Gateway | https://ml-serving-system-gateway.onrender.com |
-| fast-path worker | https://ml-gateway-fast-path.onrender.com |
-| slow-path worker | https://ml-gateway-slow-path.onrender.com |
+| Gateway | [`/status`](https://ml-serving-system-gateway.onrender.com/status) |
+| fast-path worker | [`/docs`](https://ml-gateway-fast-path.onrender.com/docs) (interactive API docs) |
+| slow-path worker | [`/docs`](https://ml-gateway-slow-path.onrender.com/docs) (interactive API docs) |
 
 ```bash
 # Liveness
