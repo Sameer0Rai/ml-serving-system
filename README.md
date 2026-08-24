@@ -482,14 +482,20 @@ on that URL scheme alone).
 Push this repo to GitHub first if you haven't (also what makes
 `.github/workflows/ci.yml` start actually running). Then, for each of the
 three services below: Render dashboard → New → Web Service → connect the
-same GitHub repo → set **Root Directory** and **Dockerfile Path** as
-listed → Instance Type = Free.
+same GitHub repo → set **Root Directory** as listed (Render auto-detects
+the `Dockerfile` in that directory — no separate Dockerfile Path field
+needed or reliably available) → Instance Type = Free.
 
-| Service | Root Directory | Dockerfile Path | Env vars |
-|---|---|---|---|
-| fast-path | `workers/fast-path` | `workers/fast-path/Dockerfile` | none required |
-| slow-path | `workers/slow-path` | `workers/slow-path/Dockerfile.cloud` (not the default `Dockerfile` — see that file's own comment for why) | none required |
-| gateway | `gateway` | `gateway/Dockerfile` | see below |
+| Service | Root Directory | Env vars |
+|---|---|---|
+| fast-path | `workers/fast-path` | none required |
+| slow-path | `workers/slow-path` | none required |
+| gateway | `gateway` | see below |
+
+For local dev / an Oracle-style VM instead, `infra/docker-compose.yml`
+explicitly builds `workers/slow-path/Dockerfile.local` (bind-mounts the
+model) rather than the default `Dockerfile` (bakes it in via a build-time
+download) — see that file's comment and choices.md for why there are two.
 
 Deploy fast-path and slow-path first and note the `https://<service>.onrender.com`
 URL Render gives each one — the gateway needs both.

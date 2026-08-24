@@ -1,0 +1,26 @@
+# Local/Oracle-VM variant of ./Dockerfile -- bind-mounts the GGUF model at
+# runtime from workers/slow-path/models/ instead of baking it into the
+# image, so rebuilding on a code change doesn't also rebuild/push a
+# ~470MB layer. Used by infra/docker-compose.yml (dockerfile: Dockerfile.local).
+#
+# ./Dockerfile (the default -- what Render and every other host that
+# auto-detects a Dockerfile will pick up with no extra config) instead
+# downloads the model during the build, since most free-tier hosts have
+# no persistent disk to bind-mount from. See that file's comment and
+# choices.md for the full story, including why this used to be the
+# default and got swapped.
+FROM python:3.11-slim
+
+WORKDIR /srv
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+
+ENV MODEL_PATH=/srv/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+EXPOSE 8002
+
+# Shell form (not exec form) specifically so $PORT expands -- see
+# fast-path/Dockerfile's identical comment.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8002}

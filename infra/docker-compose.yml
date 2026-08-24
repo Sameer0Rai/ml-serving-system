@@ -29,14 +29,21 @@ services:
   slow-path:
     build:
       context: ../workers/slow-path
+      # Dockerfile.local, not the default Dockerfile -- the default is the
+      # cloud-deploy variant (bakes the model in via a build-time download,
+      # what Render auto-detects with zero config); this one bind-mounts
+      # instead, matching the volumes: entry below. See that file's
+      # comment and choices.md.
+      dockerfile: Dockerfile.local
     ports:
       - "8002:8002"
     environment:
       MODEL_PATH: /srv/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
     volumes:
-      # Bind-mounted, not baked into the image -- see workers/slow-path/Dockerfile
-      # and choices.md. Not committed to git (~470MB); download it first via
-      # workers/slow-path/README or the huggingface_hub snippet in choices.md.
+      # Bind-mounted, not baked into the image -- see
+      # workers/slow-path/Dockerfile.local and choices.md. Not committed to
+      # git (~470MB); download it first via workers/slow-path/README or the
+      # huggingface_hub snippet in choices.md.
       - ../workers/slow-path/models:/srv/models:ro
 
   gateway:
