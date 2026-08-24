@@ -1,0 +1,22 @@
+# Activated via SPRING_PROFILES_ACTIVE=docker (see infra/docker-compose.yml's
+# gateway service) when the gateway runs as its own container, alongside
+# Postgres/Redis/workers as sibling containers on the compose network --
+# reachable by service name, not localhost. Only overrides the handful of
+# values that actually differ; everything else in application.yml still
+# applies. Deliberately a Spring profile file, not environment-variable
+# overrides for gateway.worker-pools (a Map<String,String>): Spring Boot's
+# env-var-to-Map-key binding for hyphenated keys like "fast-path" is
+# genuinely ambiguous/fragile, whereas a profile-specific YAML file binds
+# exactly like the base file does. See choices.md.
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://postgres:5432/gateway
+  data:
+    redis:
+      host: redis
+      port: 6379
+
+gateway:
+  worker-pools:
+    fast-path: http://fast-path:8001
+    slow-path: http://slow-path:8002

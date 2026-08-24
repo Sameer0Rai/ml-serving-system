@@ -1,0 +1,28 @@
+# Week 6, updated once the gateway became container-network-ready (see
+# gateway/src/main/resources/application-docker.yml and choices.md): each
+# job lists TWO targets -- the docker-compose service name (for full-
+# container mode, `docker compose up --build`, matching how Oracle
+# deployment will actually run this) and host.docker.internal (for this
+# project's usual local-dev workflow, where the gateway/workers run
+# directly on the host via mvn/uvicorn). Whichever mode isn't in use shows
+# up as a "down" target in Prometheus -- harmless, and every dashboard
+# query here is a rate()/sum() that a down target with no samples simply
+# doesn't contribute to.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8090", "host.docker.internal:8090"]
+
+  - job_name: fast-path
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["fast-path:8001", "host.docker.internal:8001"]
+
+  - job_name: slow-path
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["slow-path:8002", "host.docker.internal:8002"]

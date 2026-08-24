@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  gateway:
+    name: gateway (Java 17 / Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: gateway/pom.xml
+      - name: Run tests
+        working-directory: gateway
+        run: mvn -B test
+
+  fast-path:
+    name: workers/fast-path (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: workers/fast-path/requirements-dev.txt
+      - name: Install dependencies
+        working-directory: workers/fast-path
+        run: pip install -r requirements-dev.txt
+      - name: Run tests
+        working-directory: workers/fast-path
+        run: pytest
+
+  slow-path:
+    name: workers/slow-path (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: workers/slow-path/requirements-dev.txt
+      - name: Install dependencies
+        working-directory: workers/slow-path
+        run: pip install -r requirements-dev.txt
+      - name: Run tests
+        working-directory: workers/slow-path
+        run: pytest
+
+  admin-ui:
+    name: admin-ui (vitest + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: admin-ui/package-lock.json
+      - name: Install dependencies
+        working-directory: admin-ui
+        run: npm ci
+      - name: Run tests
+        working-directory: admin-ui
+        run: npm test
+      - name: Type-check and build
+        working-directory: admin-ui
+        run: npm run build

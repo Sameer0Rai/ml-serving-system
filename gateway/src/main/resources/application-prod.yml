@@ -1,0 +1,45 @@
+# Activated via SPRING_PROFILES_ACTIVE=prod for a free-tier, no-credit-card
+# deployment split across Render (this service), Neon/Supabase (Postgres),
+# Upstash (Redis), and Hugging Face Spaces (the two workers) -- see
+# choices.md and README.md's "Free-tier deployment" section. Everything
+# here reads from environment variables with no defaults on purpose: a
+# missing value should fail loudly at startup, not silently fall back to a
+# local-dev value (gateway/gateway, admin/admin) in a publicly reachable
+# deployment.
+#
+# Unlike application-docker.yml, gateway.worker-pools is safe to leave
+# exactly as-is here too -- same reasoning (a profile YAML file, not
+# environment-variable-to-Map-key binding, which is fragile for hyphenated
+# keys like "fast-path"; see choices.md).
+server:
+  # Render injects PORT at runtime and expects the app to bind to it.
+  port: ${PORT:8090}
+
+spring:
+  r2dbc:
+    # DB_HOST/DB_PORT/DB_NAME/DB_USERNAME/DB_PASSWORD are the individual
+    # pieces of whatever connection string Neon or Supabase gives you --
+    # see README.md for exactly where to find each one. sslMode=require
+    # because both require TLS.
+    url: r2dbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}?sslMode=require
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      # A single rediss://default:<password>@<host>:<port> URL -- exactly
+      # what Upstash's dashboard gives you to copy. The "rediss" scheme
+      # (not "redis") is what turns TLS on; Spring Boot's Redis
+      # auto-configuration parses the scheme itself, no separate
+      # ssl.enabled flag needed.
+      url: ${REDIS_URL}
+
+gateway:
+  admin:
+    username: ${ADMIN_USERNAME}
+    password: ${ADMIN_PASSWORD}
+  worker-pools:
+    # The public HTTPS URLs Hugging Face Spaces gives each worker Space,
+    # e.g. https://<your-username>-ml-gateway-fast-path.hf.space -- see
+    # README.md's Hugging Face Spaces section.
+    fast-path: ${FAST_PATH_URL}
+    slow-path: ${SLOW_PATH_URL}

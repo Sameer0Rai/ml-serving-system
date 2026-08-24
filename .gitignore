@@ -1,0 +1,43 @@
+# Python
+workers/**/.venv/
+workers/**/__pycache__/
+workers/**/*.pyc
+workers/**/_trainer_tmp/
+workers/**/.pytest_cache/
+
+# Model artifacts (large binaries — not meant for git, with one
+# exception: workers/fast-path/models/clinc150-minilm-onnx-int8/ is the
+# actively-served model and needs to be committed for Render, which
+# builds this repo's Dockerfile directly rather than running
+# train.py/export_onnx.py itself — see README.md's "Free-tier deployment"
+# section and choices.md. Only the int8 file the worker actually loads at
+# runtime is committed; the fp32 file kept alongside it for re-quantizing
+# convenience (see export_onnx.py's docstring) stays excluded, same as
+# everywhere else.)
+workers/fast-path/checkpoints/
+workers/fast-path/models/banking77-minilm-onnx-int8/
+workers/fast-path/models/clinc150-minilm-onnx-int8/model.onnx
+workers/slow-path/checkpoints/
+workers/slow-path/models/
+
+# Java
+gateway/target/
+*.class
+
+# Node (admin-ui)
+admin-ui/node_modules/
+admin-ui/dist/
+
+# IDE / OS
+.idea/
+.vscode/
+.claude/
+*.iml
+.DS_Store
+
+# Env / secrets
+.env
+*.env.local
+
+# Private decisions log — not meant for repo history
+choices.md

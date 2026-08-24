@@ -1,0 +1,128 @@
+server:
+  # Not 8080 -- already bound on this machine by an unrelated project's
+  # container (docker ps: "monitor-backend"). Same situation as the Week 2
+  # Postgres port remap (5433, not 5432) -- see choices.md.
+  port: 8090
+
+spring:
+  application:
+    name: ml-gateway
+  r2dbc:
+    # Host port 5433 -- see infra/docker-compose.yml (5432 was already taken
+    # by an unrelated Postgres container on this machine).
+    url: r2dbc:postgresql://localhost:5433/gateway
+    username: gateway
+    password: gateway
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # circuitbreakers/circuitbreakerevents added Week 5 -- the chaos
+        # test reads breaker state from here (GET /actuator/circuitbreakers,
+        # /actuator/circuitbreakerevents) rather than parsing logs.
+        # prometheus added Week 6 -- scraped by infra/docker-compose.yml's
+        # prometheus service (see infra/prometheus/prometheus.yml).
+        include: health,info,circuitbreakers,circuitbreakerevents,prometheus
+  metrics:
+    tags:
+      application: ml-gateway
+    distribution:
+      # Real histogram buckets for http_server_requests_seconds (not just
+      # _count/_sum), so Grafana can run histogram_quantile(0.95, ...) for
+      # p95/p99 instead of only an average.
+      percentiles-histogram:
+        http.server.requests: true
+
+gateway:
+  # Week 6 admin API (/api/admin/**) credential -- dev-only plaintext
+  # config, gated by AdminAuthFilter (HTTP Basic). Not a tenant API key;
+  # see choices.md.
+  admin:
+    username: admin
+    password: admin
+  # Logical worker-pool name (from model_versions.worker_pool in Postgres)
+  # -> base URL. Kept out of the DB on purpose so the registry doesn't
+  # hardcode deployment-specific hostnames (localhost here; service names
+  # like http://fast-path:8001 under docker-compose, see infra/docker-compose.yml).
+  worker-pools:
+    fast-path: http://localhost:8001
+    slow-path: http://localhost:8002
+  # Per-tenant-tier token bucket: rpm is both the bucket capacity and the
+  # basis for the refill rate (rpm/60 tokens per second). A tenant's tier
+  # column (Postgres) selects which of these applies; unknown tiers fall
+  # back to "free".
+  rate-limits:
+    free:
+      rpm: 60
+    pro:
+      rpm: 120000
+  cache:
+    ttl-seconds: 300
+  # Week 5: admission control. N (max in-flight-or-queued for a pool before
+  # the gateway sheds with 429) is derived from Little's Law --
+  # N = target-rps * latency-budget-seconds -- rather than a guessed
+  # constant. fast-path's 20 rps / 2s budget matches the docs/PLAN.md
+  # worked example (N ~ 40). slow-path has no cross-request batching (one
+  # llama.cpp generation at a time), so its target-rps is deliberately ~1
+  # and it sheds load much sooner.
+  admission-control:
+    fast-path:
+      target-rps: 20
+      latency-budget-seconds: 2
+    slow-path:
+      target-rps: 1
+      latency-budget-seconds: 8
+  # Fair queueing: weighted round-robin (Deficit Round Robin) across
+  # tenants competing for the same worker pool, gated by a per-pool
+  # concurrency cap (distinct from admission control's N above -- N is "how
+  # deep may the queue get before we shed," concurrency is "how many may
+  # actually be in flight against the worker at once"). slow-path's cap of
+  # 1 matches LlamaGenerator's single-threaded lock in the worker.
+  fair-queue:
+    tier-weights:
+      free: 1
+      pro: 5
+    pools:
+      fast-path:
+        concurrency: 16
+      slow-path:
+        concurrency: 1
+  # Deadline propagation: total budget the gateway allows a request against
+  # a pool before it's not worth serving anymore. Sent to the worker as
+  # X-Deadline-Epoch-Ms (now + this, minus time already spent in the
+  # fair-queue) so it can drop an already-expired request instead of doing
+  # useless work.
+  deadline:
+    fast-path:
+      timeout-ms: 3000
+    slow-path:
+      timeout-ms: 15000
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      fast-path:
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        slow-call-duration-threshold: 3s
+        slow-call-rate-threshold: 80
+      slow-path:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 2
+        # A legitimately successful generation and a hung worker both take
+        # several seconds -- this is deliberately generous rather than
+        # trying to track time-to-first-token separately (known
+        # simplification, see choices.md).
+        slow-call-duration-threshold: 20s
+        slow-call-rate-threshold: 80

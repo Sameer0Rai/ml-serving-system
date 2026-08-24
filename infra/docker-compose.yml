@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: gateway
+      POSTGRES_DB: gateway
+    ports:
+      # Host port 5433, not 5432 -- avoids colliding with any other Postgres
+      # container/instance already using 5432 on this machine.
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres:/docker-entrypoint-initdb.d
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  fast-path:
+    build:
+      context: ../workers/fast-path
+    ports:
+      - "8001:8001"
+    environment:
+      MODEL_DIR: /srv/models/clinc150-minilm-onnx-int8
+
+  slow-path:
+    build:
+      context: ../workers/slow-path
+    ports:
+      - "8002:8002"
+    environment:
+      MODEL_PATH: /srv/models/qwen2.5-0.5b-instruct-q4_k_m.gguf
+    volumes:
+      # Bind-mounted, not baked into the image -- see workers/slow-path/Dockerfile
+      # and choices.md. Not committed to git (~470MB); download it first via
+      # workers/slow-path/README or the huggingface_hub snippet in choices.md.
+      - ../workers/slow-path/models:/srv/models:ro
+
+  gateway:
+    build:
+      context: ../gateway
+    ports:
+      # 8090, not 8080 -- gateway/src/main/resources/application.yml sets
+      # server.port: 8090 (an unrelated project's container already holds
+      # 8080 on this machine), so the app listens on 8090 inside the
+      # container too. See choices.md.
+      - "8090:8090"
+    environment:
+      # Activates application-docker.yml, which points R2DBC/Redis/worker-
+      # pool URLs at the compose service names instead of localhost. See
+      # that file and choices.md for why this is a Spring profile, not
+      # inline env-var overrides.
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      - postgres
+      - redis
+      - fast-path
+      - slow-path
+
+  # Week 6. Scrapes host.docker.internal:{8090,8001,8002} by default -- see
+  # infra/prometheus/prometheus.yml for why (this project's dev workflow
+  # runs the gateway/workers on the host, not as containers).
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      # host.docker.internal resolves out of the box on Docker Desktop
+      # (Windows/Mac); this line is what makes it also resolve on Linux.
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+volumes:
+  pgdata:
+  prometheus-data:
+  grafana-data:

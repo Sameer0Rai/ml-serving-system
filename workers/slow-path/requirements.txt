@@ -1,0 +1,13 @@
+# llama-cpp-python has no generic PyPI wheel; its sdist vendors llama.cpp's
+# full source tree (including a Svelte UI with deeply nested paths) which
+# fails to extract on Windows due to MAX_PATH. This extra index carries
+# prebuilt CPU wheels for both Windows and manylinux, avoiding the sdist
+# path entirely -- see choices.md.
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+
+fastapi>=0.110,<1.0
+uvicorn[standard]>=0.29,<1.0
+pydantic>=2.6,<3.0
+llama-cpp-python>=0.3,<0.4
+huggingface_hub>=0.24,<1.0
+prometheus-client>=0.20,<1.0
