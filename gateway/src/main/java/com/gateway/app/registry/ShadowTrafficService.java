@@ -5,6 +5,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 /**
@@ -44,8 +45,15 @@ public class ShadowTrafficService {
 
     public void mirror(List<ShadowTarget> shadows, List<String> texts) {
         for (ShadowTarget shadow : shadows) {
-            workerProxyService
-                    .classify(shadow.baseUrl(), texts)
+            // Mono.defer, not a direct workerProxyService.classify(...) call --
+            // WorkerProxyService builds its WebClient request body eagerly
+            // (Map.of(...), which throws NPE on any null value), so calling it
+            // directly here would throw synchronously on this thread, inside
+            // PredictController's doOnNext, corrupting the primary response
+            // this method is documented to never affect. Deferring means any
+            // such exception surfaces only after subscribeOn hands off to
+            // boundedElastic, landing in the error consumer below instead.
+            Mono.defer(() -> workerProxyService.classify(shadow.baseUrl(), texts))
                     .subscribeOn(Schedulers.boundedElastic())
                     .subscribe(
                             response ->
