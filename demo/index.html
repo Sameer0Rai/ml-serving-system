@@ -1,0 +1,1707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ML Serving Gateway — live demo</title>
+<meta name="description" content="A multi-tenant model-serving gateway with auth, rate limiting, admission control, dynamic batching, resilience and A/B routing. Send a real request through it and watch the pipeline." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* Same design system as the admin console (admin-ui/src/index.css):
+   dark is home, light is a real counterpart. */
+:root {
+  color-scheme: dark light;
+
+  --canvas: #121118;
+  --surface: #18171f;
+  --subtle: #1b1a22;
+  --border: #302f39;
+  --border-strong: #3d3c48;
+
+  --text-h: #f5f4f7;
+  --text: #d1d0d6;
+  --dim: #8f8d99;
+
+  --accent: #a78bfa;
+  --accent-solid: #7c3aed;
+  --accent-bg: rgba(167, 139, 250, 0.12);
+
+  --ok: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.1);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.1);
+  --err: #f87171;
+  --err-bg: rgba(248, 113, 113, 0.1);
+  --muted-bg: rgba(143, 141, 153, 0.12);
+
+  --sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --subtle: #f7f6f9;
+    --border: #e5e4e7;
+    --border-strong: #d5d3d9;
+
+    --text-h: #08060d;
+    --text: #3f3d45;
+    --dim: #6b6975;
+
+    --accent: #7c3aed;
+    --accent-bg: rgba(124, 58, 237, 0.08);
+
+    --ok: #15803d;
+    --ok-bg: rgba(21, 128, 61, 0.1);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.1);
+    --err: #b91c1c;
+    --err-bg: rgba(185, 28, 28, 0.08);
+    --muted-bg: rgba(107, 105, 117, 0.1);
+  }
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  font: 400 15px/1.6 var(--sans);
+  color: var(--text);
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--head);
+  color: var(--text-h);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+h1 { font-size: 30px; line-height: 1.2; }
+h2 { font-size: 20px; }
+h3 { font-size: 15px; }
+
+p { margin: 0 0 12px; }
+a { color: var(--accent); }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+.dim { color: var(--dim); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+code { font-family: var(--mono); font-size: 13px; background: var(--subtle); padding: 2px 6px; border-radius: 4px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--muted-bg); color: var(--dim); white-space: nowrap;
+}
+.pill--ok { background: var(--ok-bg); color: var(--ok); }
+.pill--warn { background: var(--warn-bg); color: var(--warn); }
+.pill--err { background: var(--err-bg); color: var(--err); }
+.pill--accent { background: var(--accent-bg); color: var(--accent); }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+
+button, .btn {
+  font: 500 14px/1 var(--sans);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 36px; padding: 0 16px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: transparent; color: var(--text-h);
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+button:hover:not(:disabled), .btn:hover { background: var(--subtle); border-color: var(--border-strong); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
+.btn-primary:hover { background: var(--accent-solid); border-color: var(--accent-solid); filter: brightness(1.12); }
+.btn-sm { height: 28px; padding: 0 10px; font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+textarea {
+  font: 400 14px/1.6 var(--sans);
+  width: 100%; min-height: 84px; resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--canvas); color: var(--text-h);
+}
+input[type="number"] {
+  font: 400 14px/1 var(--mono);
+  height: 32px; width: 80px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--canvas); color: var(--text-h);
+}
+
+table { width: 100%; border-collapse: collapse; }
+thead th {
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim);
+  text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+tbody td { font-size: 14px; padding: 11px 16px; border-bottom: 1px solid var(--border); height: 44px; }
+tbody tr:last-child td { border-bottom: none; }
+th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
+
+/* --- top bar + step rail -------------------------------------------- */
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 24px;
+  height: 56px; padding: 0 24px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex; align-items: center; gap: 9px;
+  font-family: var(--head); font-weight: 600; font-size: 15px;
+  color: var(--text-h); text-decoration: none; white-space: nowrap;
+}
+.brand .mark { width: 20px; height: 20px; border-radius: 6px; background: var(--accent-solid); flex: none; }
+
+.rail { display: flex; align-items: center; gap: 2px; margin: 0 auto; }
+.rail a {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 10px; border-radius: 999px;
+  font-size: 13px; color: var(--dim); text-decoration: none; white-space: nowrap;
+}
+.rail a:hover { background: var(--subtle); color: var(--text); }
+.rail a.active { background: var(--accent-bg); color: var(--accent); }
+.rail .n {
+  display: grid; place-items: center;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 1px solid currentColor;
+  font-family: var(--mono); font-size: 10px; flex: none;
+}
+.rail a.active .n { background: var(--accent); border-color: var(--accent); color: var(--canvas); }
+.rail .sep { width: 14px; height: 1px; background: var(--border); flex: none; }
+
+.topbar .right { display: flex; align-items: center; gap: 12px; }
+
+/* --- views ---------------------------------------------------------- */
+
+.view { display: none; padding: 36px 0 64px; }
+.view.active { display: block; }
+
+.step-label {
+  display: inline-block; font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
+  background: var(--accent-bg); padding: 3px 9px; border-radius: 999px; margin-bottom: 12px;
+}
+.view-head { margin-bottom: 24px; }
+.view-head h1 { margin-bottom: 8px; }
+.view-head p { max-width: 720px; color: var(--dim); margin: 0; }
+
+.stepper {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border);
+}
+.stepper .where { font-family: var(--mono); font-size: 12px; color: var(--dim); }
+
+/* --- overview ------------------------------------------------------- */
+
+.hero { text-align: center; padding: 40px 0 8px; position: relative; }
+.hero::before {
+  content: ""; position: absolute; left: 50%; top: 0;
+  width: 560px; height: 320px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--accent-bg), transparent 70%);
+  pointer-events: none;
+}
+.hero > * { position: relative; }
+.hero h1 { font-size: clamp(30px, 5vw, 46px); margin-bottom: 16px; }
+.hero .sub { font-size: 17px; color: var(--dim); max-width: 660px; margin: 0 auto 24px; }
+.cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.cta .btn { height: 42px; padding: 0 20px; }
+
+.cold-note {
+  display: flex; align-items: flex-start; gap: 10px;
+  max-width: 620px; margin: 24px auto 0;
+  padding: 10px 14px; border-radius: var(--radius);
+  background: var(--warn-bg); border: 1px solid var(--warn);
+  color: var(--warn); font-size: 13px; line-height: 1.5; text-align: left;
+}
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 44px 0 0; }
+.stat { padding: 16px; }
+.stat .v { font-family: var(--mono); font-size: 24px; color: var(--text-h); line-height: 1.1; margin-bottom: 6px; }
+.stat .k { font-size: 12.5px; color: var(--dim); }
+
+.section-head { margin: 56px 0 16px; }
+.section-head h2 { margin-bottom: 6px; }
+.section-head p { color: var(--dim); font-size: 14px; margin: 0; }
+
+/* --- architecture diagram ------------------------------------------- */
+
+.diagram { padding: 24px 20px; overflow-x: auto; }
+.flow { display: flex; align-items: center; gap: 10px; min-width: 640px; }
+.node {
+  flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--canvas); text-align: center;
+}
+.node .t { font-size: 13.5px; color: var(--text-h); }
+.node .s { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 3px; }
+.node--accent { border-color: var(--accent); background: var(--accent-bg); }
+.node--dashed { border-style: dashed; opacity: 0.65; }
+.arrow { color: var(--dim); font-size: 14px; flex: none; }
+
+.pipeline {
+  margin: 14px 0; padding: 14px; min-width: 640px;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius);
+}
+.pipeline .label {
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--dim); margin-bottom: 10px;
+}
+.chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip {
+  font-family: var(--mono); font-size: 12px; color: var(--text);
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; background: var(--canvas);
+}
+.branch { display: flex; gap: 12px; margin-top: 14px; min-width: 640px; }
+.diagram-note { font-size: 12.5px; color: var(--dim); margin: 14px 0 0; }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.feature { padding: 16px; }
+.feature h3 { margin-bottom: 6px; }
+.feature p { font-size: 13.5px; color: var(--dim); margin: 0; }
+
+/* --- request panes -------------------------------------------------- */
+
+.panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+
+.pane-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+}
+.pane-head .path { font-family: var(--mono); font-size: 13px; color: var(--text-h); }
+.pane-head .who { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
+.pane-body { padding: 16px; }
+
+.examples { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
+.ex {
+  font-size: 12.5px; color: var(--dim); background: transparent;
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; height: auto; cursor: pointer;
+}
+.ex:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+
+.field-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--dim); }
+
+.run { width: 100%; }
+
+details.curl { margin-top: 14px; }
+details.curl summary { font-size: 13px; color: var(--dim); cursor: pointer; }
+details.curl summary:hover { color: var(--accent); }
+pre.code {
+  position: relative; margin: 10px 0 0; padding: 12px 14px;
+  background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--text);
+  overflow-x: auto; white-space: pre;
+}
+
+/* --- result + trace -------------------------------------------------- */
+
+.result { padding: 16px; }
+.result .label-line { display: flex; align-items: baseline; gap: 12px; }
+.result .top-label { font-family: var(--mono); font-size: 22px; color: var(--text-h); }
+.result .score { font-family: var(--mono); font-size: 15px; color: var(--accent); margin-left: auto; }
+.runner { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--dim); }
+.runner .name { font-family: var(--mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.runner .track { width: 90px; height: 3px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; flex: none; }
+.runner .track span { display: block; height: 100%; background: var(--dim); }
+.runner.top .track span { background: var(--accent); }
+.runner .pctv { width: 48px; text-align: right; font-family: var(--mono); }
+
+.badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+
+.status-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
+.spinner {
+  width: 12px; height: 12px; border-radius: 50%; flex: none;
+  border: 2px solid var(--border); border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+
+.error-box {
+  padding: 10px 12px; border-radius: var(--radius);
+  background: var(--err-bg); border: 1px solid var(--err); color: var(--err); font-size: 13px;
+}
+.degraded-box {
+  margin-top: 12px; padding: 10px 12px; border-radius: var(--radius);
+  background: var(--warn-bg); border: 1px solid var(--warn); color: var(--warn); font-size: 13px;
+}
+
+.gen-text {
+  font-family: var(--mono); font-size: 13px; line-height: 1.8; color: var(--text-h);
+  white-space: pre-wrap; word-break: break-word; margin: 0;
+}
+.caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.trace { margin-top: 16px; }
+.trace-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--border); }
+.trace-head h3 { margin-bottom: 3px; }
+.trace-head p { font-size: 12.5px; color: var(--dim); margin: 0; }
+.trace-list { padding: 6px 16px 14px; }
+.trace-row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; position: relative; }
+.trace-row + .trace-row { border-top: 1px solid var(--border); }
+.trace-row .icon {
+  width: 16px; height: 16px; border-radius: 50%; flex: none; margin-top: 2px;
+  display: grid; place-items: center; font-size: 10px;
+  background: var(--ok-bg); color: var(--ok);
+}
+.trace-row .icon--miss { background: var(--warn-bg); color: var(--warn); }
+.trace-row .icon--route { background: var(--accent-bg); color: var(--accent); }
+.trace-row .icon--async { background: var(--muted-bg); color: var(--dim); }
+.trace-row .body { flex: 1; min-width: 0; }
+.trace-row .stage { font-family: var(--mono); font-size: 13px; color: var(--text-h); }
+.trace-row .why { font-size: 12.5px; color: var(--dim); }
+.trace-row .ms { font-family: var(--mono); font-size: 12.5px; color: var(--text); white-space: nowrap; padding-top: 1px; }
+.trace-row .ms.faint { color: var(--dim); }
+
+.split-time { padding: 0 16px 16px; }
+.split-time .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--muted-bg); }
+.split-time .bar i { display: block; height: 100%; }
+.split-time .bar .worker { background: var(--accent-solid); }
+.split-time .bar .gw { background: color-mix(in srgb, var(--accent-solid) 40%, var(--dim)); }
+.split-time .legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--dim); }
+.split-time .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.split-time .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+.placeholder { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--dim); }
+/* The empty state is the same trace, pre-filled with what is about to
+   happen -- so the panel teaches the pipeline before the first click and
+   does not just sit there blank. */
+.trace.preview { opacity: 0.6; }
+.trace.preview .trace-row .icon { background: var(--muted-bg); color: var(--dim); }
+
+/* --- load / benchmarks ---------------------------------------------- */
+
+.chart-card { padding: 18px; }
+.chart-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.chart-head h3 { font-size: 14px; }
+.chart-head .legend { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: var(--dim); }
+.chart-head .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-head .legend i { width: 10px; height: 2px; display: inline-block; }
+svg.sweep { width: 100%; height: auto; display: block; margin-top: 10px; }
+svg.sweep text { font-family: var(--mono); font-size: 10px; fill: var(--dim); }
+
+.evidence { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.ev { padding: 16px; }
+.ev h3 { margin-bottom: 8px; }
+.ev p { font-size: 13.5px; color: var(--dim); margin: 0 0 10px; }
+.ev pre {
+  margin: 0; padding: 10px 12px; background: var(--subtle);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--text);
+  overflow-x: auto; white-space: pre;
+}
+
+/* --- console replica ------------------------------------------------- */
+
+.replica-banner {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px; margin-bottom: 16px;
+  border: 1px solid var(--accent); background: var(--accent-bg);
+  border-radius: var(--radius); font-size: 13px; color: var(--text);
+}
+.replica-banner strong { color: var(--text-h); font-weight: 600; }
+
+.replica { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.replica-bar {
+  display: flex; align-items: center; gap: 20px;
+  height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--subtle);
+}
+.replica-bar .tabs { display: flex; gap: 4px; }
+.replica-bar .tabs button { height: 28px; font-size: 13px; border-color: transparent; color: var(--dim); }
+.replica-bar .tabs button.active { background: var(--accent-bg); color: var(--accent); }
+.replica-bar .health { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--ok); display: inline-flex; align-items: center; gap: 7px; }
+.replica-body { padding: 20px; }
+.replica-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.replica-head h2 { font-size: 22px; margin-bottom: 4px; }
+.replica-head p { font-size: 13px; color: var(--dim); margin: 0; }
+.replica-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+.replica-panel + .replica-panel { margin-top: 14px; }
+.rep-pane { display: none; }
+.rep-pane.active { display: block; }
+
+.split-card { padding: 16px; }
+.split-top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.split-top .field-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+.split-top .fam { font-family: var(--mono); font-size: 15px; color: var(--text-h); }
+.split-top .facts { margin-left: auto; text-align: right; font-family: var(--mono); font-size: 12px; color: var(--dim); line-height: 1.7; }
+.split-bar { display: flex; height: 28px; border-radius: var(--radius); overflow: hidden; background: var(--muted-bg); }
+.split-bar .seg { display: flex; align-items: center; padding: 0 10px; font-family: var(--mono); font-size: 12px; color: #fff; background: var(--accent-solid); white-space: nowrap; overflow: hidden; }
+.split-bar .seg--alt { background: color-mix(in srgb, var(--accent-solid) 45%, var(--dim)); }
+.shadow-chip {
+  display: inline-flex; align-items: center; margin-top: 12px; padding: 5px 10px;
+  border: 1px dashed var(--warn); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 12px; color: var(--warn);
+}
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+.tile { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+.tile .k { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.tile .v { font-family: var(--mono); font-size: 24px; color: var(--text-h); line-height: 1.1; margin-bottom: 5px; }
+.tile .s { font-size: 12px; color: var(--dim); }
+.microbar { height: 3px; width: 44px; margin-left: auto; margin-top: 5px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; }
+.microbar span { display: block; height: 100%; background: var(--accent); }
+.microbar.err span { background: var(--err); }
+.microbar.warn span { background: var(--warn); }
+
+.keys-inset { border-left: 2px solid var(--accent); background: var(--subtle); padding: 14px 16px; }
+.reveal-once { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--accent); background: var(--accent-bg); border-radius: var(--radius); }
+.reveal-once .lbl { font-size: 12px; color: var(--accent); margin-bottom: 3px; }
+.reveal-once .key { font-family: var(--mono); font-size: 13px; color: var(--text-h); word-break: break-all; }
+
+/* --- footer ---------------------------------------------------------- */
+
+footer { border-top: 1px solid var(--border); padding: 28px 0 44px; }
+.chips-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
+footer .limits { max-width: 620px; margin: 0 auto; text-align: center; font-size: 12.5px; color: var(--dim); }
+
+@media (max-width: 940px) {
+  .panes, .evidence, .grid-3 { grid-template-columns: 1fr; }
+  .stats, .tiles { grid-template-columns: repeat(2, 1fr); }
+  .rail .sep { display: none; }
+  .rail a span.t { display: none; }
+  .topbar { gap: 12px; padding: 0 16px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#/"><span class="mark"></span>ML Serving Gateway</a>
+  <nav class="rail" id="rail">
+    <a href="#/classify" data-step="classify"><span class="n">1</span><span class="t">Classify</span></a>
+    <span class="sep"></span>
+    <a href="#/generate" data-step="generate"><span class="n">2</span><span class="t">Generate</span></a>
+    <span class="sep"></span>
+    <a href="#/load" data-step="load"><span class="n">3</span><span class="t">Under load</span></a>
+    <span class="sep"></span>
+    <a href="#/console" data-step="console"><span class="n">4</span><span class="t">Admin console</span></a>
+  </nav>
+  <div class="right">
+    <a class="btn btn-sm" href="https://github.com/Sameer0Rai/ml-serving-system" target="_blank" rel="noopener">Source ↗</a>
+  </div>
+</header>
+
+<main>
+
+<!-- ============================ OVERVIEW ============================ -->
+<section class="view" id="view-overview">
+  <div class="wrap">
+    <div class="hero">
+      <span class="step-label">Live infrastructure, not a mockup</span>
+      <h1>A multi-tenant gateway<br />for serving ML models</h1>
+      <p class="sub">
+        Auth, rate limiting, admission control, fair queueing, response caching,
+        A/B and shadow routing, circuit breakers and dynamic batching — fronting two
+        real models with deliberately opposite performance profiles. Every request in
+        this walkthrough hits the actual deployed service.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#/classify">Start the walkthrough →</a>
+        <a class="btn" href="https://github.com/Sameer0Rai/ml-serving-system/blob/main/docs/PLAN.md" target="_blank" rel="noopener">Read the design doc</a>
+      </div>
+      <div class="cold-note">
+        <span>◷</span>
+        <span>
+          Free-tier hosting sleeps after ~15 minutes idle. The first request in steps 1
+          and 2 may take <strong>~50 seconds</strong> to wake the service — everything
+          after that is fast.
+        </span>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="card stat"><div class="v">965.4 req/s</div><div class="k">peak throughput, 100 VUs, batching tuned</div></div>
+      <div class="card stat"><div class="v">27.31 ms</div><div class="k">p50 at 20 VUs — below the unbatched baseline</div></div>
+      <div class="card stat"><div class="v">87.95%</div><div class="k">classifier accuracy, 150 CLINC150 intents</div></div>
+      <div class="card stat"><div class="v">3 services</div><div class="k">gateway + two workers, deployed live</div></div>
+    </div>
+
+    <div class="section-head">
+      <h2>How a request flows</h2>
+      <p>Both endpoints share one auth, rate-limit and resilience path. Only one of them is cacheable.</p>
+    </div>
+
+    <div class="card diagram">
+      <div class="flow">
+        <div class="node"><div class="t">Client</div><div class="s">bearer key</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="t">Auth</div><div class="s">prefix lookup → SHA-256</div></div>
+        <span class="arrow">→</span>
+        <div class="node"><div class="t">Rate limit</div><div class="s">Redis token bucket, Lua</div></div>
+        <span class="arrow">→</span>
+        <div class="node node--accent"><div class="t">Route</div><div class="s">A/B split + shadow</div></div>
+      </div>
+
+      <div class="branch">
+        <div class="node node--accent" style="flex:0 0 32%"><div class="t">Response cache</div><div class="s">/v1/predict only</div></div>
+        <div class="node node--dashed"><div class="t">Shadow candidate</div><div class="s">mirrored, response discarded</div></div>
+      </div>
+
+      <div class="pipeline">
+        <div class="label">WorkerCallPipeline — shared by both endpoints</div>
+        <div class="chips">
+          <span class="chip">admission control</span><span class="arrow">→</span>
+          <span class="chip">fair queue (DRR)</span><span class="arrow">→</span>
+          <span class="chip">retry (jittered)</span><span class="arrow">→</span>
+          <span class="chip">circuit breaker</span><span class="arrow">→</span>
+          <span class="chip">deadline</span>
+        </div>
+      </div>
+
+      <div class="branch">
+        <div class="node"><div class="t">fast-path worker</div><div class="s">ONNX int8 · dynamic batching</div></div>
+        <div class="node"><div class="t">slow-path worker</div><div class="s">Qwen2.5-0.5B · SSE stream</div></div>
+      </div>
+
+      <p class="diagram-note">
+        A token stream is not cacheable the way a batch classification result is, and only
+        classification traffic is mirrored to a shadow candidate — so the cache and the
+        shadow branch hang off <code>/v1/predict</code> alone.
+      </p>
+    </div>
+
+    <div class="section-head">
+      <h2>What is actually in here</h2>
+      <p>Each of these is a measured result with a linked writeup, not an estimate.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card feature">
+        <h3>Dynamic batching, tuned to a measured knee</h3>
+        <p>An unaccumulated batcher is worse than none at all (342.5 vs 672.6 req/s). At <code>max_wait_ms=1</code> it beats the unbatched baseline on throughput <em>and</em> latency at once.</p>
+      </div>
+      <div class="card feature">
+        <h3>Atomic rate limiting</h3>
+        <p>A Redis Lua script makes the token-bucket check and decrement one atomic operation — not check-then-write — verified under concurrent burst load.</p>
+      </div>
+      <div class="card feature">
+        <h3>Admission control + fair queueing</h3>
+        <p>Little's-Law-derived shedding (N = target rps × latency budget) plus Deficit Round Robin, so one tenant cannot monopolize a scarce pool.</p>
+      </div>
+      <div class="card feature">
+        <h3>Resilience under real failure</h3>
+        <p>A breaker captured live cycling CLOSED → OPEN → CLOSED against a killed worker, deadline propagation to the worker, jittered retries, and a canned degraded response instead of an error.</p>
+      </div>
+      <div class="card feature">
+        <h3>A/B and shadow routing</h3>
+        <p>Deterministic weighted routing keeps a tenant on one version across requests; shadow mirroring is fire-and-forget and isolated from the primary response.</p>
+      </div>
+      <div class="card feature">
+        <h3>Real ML, not a stub</h3>
+        <p>A from-scratch MiniLM fine-tune on CLINC150 quantized to ONNX int8 — 54.3% → 88.5% after diagnosing an undertrained first pass from the loss curve.</p>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <span class="where">overview</span>
+      <a class="btn btn-primary" href="#/classify">Step 1: classify an intent →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ CLASSIFY ============================ -->
+<section class="view" id="view-classify">
+  <div class="wrap">
+    <div class="view-head">
+      <span class="step-label">Step 1 · classify</span>
+      <h1>Classify an intent</h1>
+      <p>
+        A MiniLM classifier fine-tuned on CLINC150 — 150 intents across 10 domains plus
+        out-of-scope detection, quantized to ONNX int8 and served with a dynamic batcher.
+        This is the fast path.
+      </p>
+    </div>
+
+    <div class="panes">
+      <div class="card">
+        <div class="pane-head">
+          <span class="pill pill--accent">POST</span>
+          <span class="path">/v1/predict</span>
+          <span class="who">tenant: acme-demo · pro</span>
+        </div>
+        <div class="pane-body">
+          <textarea id="classify-input">I lost my card, what do I do?</textarea>
+          <div class="examples" id="classify-examples">
+            <button class="ex" type="button">my flight got cancelled, can I get a refund?</button>
+            <button class="ex" type="button">what's my account balance?</button>
+            <button class="ex" type="button">set an alarm for 6am</button>
+            <button class="ex" type="button">how tall is the Eiffel Tower?</button>
+          </div>
+          <button class="run btn-primary" id="classify-btn">Send request</button>
+          <details class="curl">
+            <summary>See the equivalent curl</summary>
+            <pre class="code" id="classify-curl"></pre>
+          </details>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" id="classify-result">
+          <div class="placeholder">Send the request to see the result and the pipeline it took.</div>
+        </div>
+        <div class="card trace preview" id="classify-trace">
+          <div class="trace-head">
+            <h3>What will happen</h3>
+            <p>The stages this request will pass through, filled in for real once you send it.</p>
+          </div>
+          <div class="trace-list">
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">auth</span><div class="why">Key prefix looked up, SHA-256 compared, tenant resolved</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">rate limit</span><div class="why">Redis token bucket — check and decrement in one atomic Lua script</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">route</span><div class="why">A/B split, sticky by tenant hash</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">cache</span><div class="why">Hit or miss — send the same text twice to see both paths</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">admission control · fair queue</span><div class="why">Shed past N, then deficit round robin across tenants</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">worker call</span><div class="why">fast-path worker — ONNX int8, dynamically batched</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">shadow mirror · metering</span><div class="why">Both fire-and-forget, off the response path</div></span><span class="ms faint">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <span class="where">step 1 of 4</span>
+      <a class="btn btn-primary" href="#/generate">Step 2: stream a generation →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ GENERATE ============================ -->
+<section class="view" id="view-generate">
+  <div class="wrap">
+    <div class="view-head">
+      <span class="step-label">Step 2 · generate</span>
+      <h1>Stream a generation</h1>
+      <p>
+        Qwen2.5-0.5B-Instruct through llama.cpp, streamed token by token over SSE. Same
+        auth, rate limiting and resilience pipeline as step 1 — but no cache, a
+        concurrency cap of one, and a far tighter admission budget. On a free-tier CPU,
+        expect seconds per token.
+      </p>
+    </div>
+
+    <div class="panes">
+      <div class="card">
+        <div class="pane-head">
+          <span class="pill pill--accent">POST</span>
+          <span class="path">/v1/generate</span>
+          <span class="who">tenant: acme-demo · pro</span>
+        </div>
+        <div class="pane-body">
+          <textarea id="generate-input">Say hello in exactly three words.</textarea>
+          <div class="field-row">
+            <label for="generate-tokens">max_tokens</label>
+            <input type="number" id="generate-tokens" value="24" min="1" max="128" />
+            <span class="dim" style="font-size:12.5px">keep it small — this is a CPU-only free tier</span>
+          </div>
+          <button class="run btn-primary" id="generate-btn">Stream response</button>
+          <details class="curl">
+            <summary>See the equivalent curl</summary>
+            <pre class="code" id="generate-curl"></pre>
+          </details>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" id="generate-result">
+          <div class="placeholder">Stream a response to watch tokens arrive over SSE.</div>
+        </div>
+        <div class="card trace preview" id="generate-trace">
+          <div class="trace-head">
+            <h3>What will happen</h3>
+            <p>Same pipeline as step 1 — these are the stages that behave differently.</p>
+          </div>
+          <div class="trace-list">
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">cache</span><div class="why">Skipped by design — a token stream is not cacheable the way a batch result is</div></span><span class="ms faint">n/a</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">admission control</span><div class="why">N = 1 rps × 8 s, so the slow path sheds early instead of queueing forever</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">fair queue</span><div class="why">Concurrency cap of 1 — llama.cpp here serves one generation at a time</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">deadline</span><div class="why">Remaining budget sent to the worker as X-Deadline-Epoch-Ms</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">circuit breaker</span><div class="why">If it is open you get a canned degraded response at HTTP 200, flagged as such</div></span><span class="ms faint">—</span></div>
+            <div class="trace-row"><span class="icon">·</span><span class="body"><span class="stage">worker call</span><div class="why">Tokens streamed back over SSE as they are produced</div></span><span class="ms faint">—</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <span class="where">step 2 of 4</span>
+      <a class="btn btn-primary" href="#/load">Step 3: what happens under load →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ LOAD ================================ -->
+<section class="view" id="view-load">
+  <div class="wrap">
+    <div class="view-head">
+      <span class="step-label">Step 3 · under load</span>
+      <h1>What happens under load</h1>
+      <p>
+        One request tells you the path is wired correctly. These numbers come from k6
+        load tests and a chaos run against the local stack, where the machine is not a
+        sleeping free-tier container — full methodology in each linked writeup.
+      </p>
+    </div>
+
+    <div class="card chart-card">
+      <div class="chart-head">
+        <h3>The batching knee — 20 VUs, max_batch=32</h3>
+        <div class="legend">
+          <span><i style="background:var(--accent)"></i>throughput</span>
+          <span><i style="background:var(--dim)"></i>p50 latency</span>
+        </div>
+      </div>
+      <p class="dim" style="font-size:13px;margin:0">
+        Throughput peaks sharply at <code>max_wait_ms=1</code> and degrades from there.
+        Both curves are worst at the same points — past the knee, more waiting costs
+        throughput <em>and</em> latency at once.
+      </p>
+      <svg class="sweep" id="sweep-chart" viewBox="0 0 720 260" role="img"
+           aria-label="Throughput peaks at 694 requests per second at max_wait_ms=1 and falls to 155 by max_wait_ms=100, while p50 latency rises from 27ms to 132ms."></svg>
+    </div>
+
+    <div class="section-head" style="margin-top:28px">
+      <h2>Headline numbers</h2>
+      <p>Every configuration measured at matching concurrency, so the rows are comparable.</p>
+    </div>
+
+    <div class="card">
+      <table>
+        <thead>
+          <tr><th>Configuration</th><th class="num">Throughput</th><th class="num">p50</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Fast-path worker only, unbatched, 20 VUs</td><td class="num">672.6 req/s</td><td class="num">28.25 ms</td></tr>
+          <tr><td>+ gateway (auth, routing, metering), unbatched, 20 VUs</td><td class="num">490.8 req/s</td><td class="num">39.19 ms</td></tr>
+          <tr><td>+ gateway, response cache warm (99.7% hit rate)</td><td class="num">—</td><td class="num">19.19 ms</td></tr>
+          <tr><td>+ dynamic batcher, <code>max_wait_ms=1</code>, 20 VUs</td><td class="num"><strong>694.1 req/s</strong></td><td class="num"><strong>27.31 ms</strong></td></tr>
+          <tr><td>+ dynamic batcher, <code>max_wait_ms=1</code>, 100 VUs</td><td class="num"><strong>965.4 req/s</strong></td><td class="num">94.75 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="dim" style="font-size:12.5px;margin-top:10px">
+      The fourth row is the one to read carefully: at matching concurrency it beats the
+      raw unbatched worker on throughput and latency simultaneously — batching more than
+      pays for the gateway's own overhead once <code>max_wait_ms</code> is in the safe zone.
+    </p>
+
+    <div class="section-head" style="margin-top:36px">
+      <h2>What it does when things break</h2>
+      <p>Captured from a chaos run: a killed worker, a 15-request burst, and an expired deadline.</p>
+    </div>
+
+    <div class="evidence">
+      <div class="card ev">
+        <h3>Circuit breaker: open, probe, close</h3>
+        <p>Killed the slow-path worker, then sent six requests. Attempt 1 paid the discovery cost; 2–6 got an instant canned response.</p>
+        <pre>slow-path: {"failureRate":"50.0%",
+  "state":"OPEN","bufferedCalls":6,
+  "failedCalls":3,"notPermittedCalls":5}</pre>
+      </div>
+      <div class="card ev">
+        <h3>Admission control sheds past N</h3>
+        <p>N = 8 from Little's Law (target 1 rps × 8s budget). A 15-request burst against <code>/v1/generate</code>:</p>
+        <pre>429 429 429 429 429 429 200 200 200
+200 200 200 200 200 200</pre>
+      </div>
+      <div class="card ev">
+        <h3>Graceful degradation, not an error</h3>
+        <p>With the breaker open, generation returns HTTP 200 with a canned message and an explicit flag — so a caller can tell a soft failure from a real answer.</p>
+        <pre>data:{"done":true,...,"degraded":true}</pre>
+      </div>
+      <div class="card ev">
+        <h3>Deadline propagation</h3>
+        <p>The gateway sends the remaining budget as <code>X-Deadline-Epoch-Ms</code>. Given an already-expired deadline, the worker does no work at all:</p>
+        <pre>data: {"error": "deadline exceeded"}
+HTTP_STATUS:504</pre>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <span class="where">step 3 of 4</span>
+      <a class="btn btn-primary" href="#/console">Step 4: the admin console →</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ CONSOLE ============================= -->
+<section class="view" id="view-console">
+  <div class="wrap">
+    <div class="view-head">
+      <span class="step-label">Step 4 · admin console</span>
+      <h1>The admin console</h1>
+      <p>
+        Everything the walkthrough just exercised is configured here: which tenants exist,
+        which keys are live, how traffic splits across model versions, and what each tenant
+        has actually consumed.
+      </p>
+    </div>
+
+    <div class="replica-banner">
+      <span>◉</span>
+      <span>
+        <strong>Read-only replica, seeded with this repo's dev dataset.</strong>
+        The real console is a React app behind HTTP Basic auth on the gateway's
+        <code>/api/admin</code> — not something to leave open on the public internet, so
+        this page reproduces it rather than exposing it. The usage figures below are
+        sample data; everything else matches the seed migrations in
+        <code>infra/postgres</code>.
+      </span>
+    </div>
+
+    <div class="replica">
+      <div class="replica-bar">
+        <span class="brand" style="font-size:14px"><span class="mark" style="width:18px;height:18px"></span>ML Serving Gateway</span>
+        <div class="tabs" id="replica-tabs">
+          <button class="active" data-pane="tenants">Tenants &amp; keys</button>
+          <button data-pane="models">Model versions</button>
+          <button data-pane="usage">Usage</button>
+        </div>
+        <span class="health"><span class="dot"></span>gateway up · 8090</span>
+      </div>
+
+      <div class="replica-body">
+        <!-- tenants -->
+        <div class="rep-pane active" data-pane="tenants">
+          <div class="replica-head">
+            <div>
+              <h2>Tenants</h2>
+              <p>A tenant's tier selects its token-bucket rate limit and its weight in the fair queue — it is not just a label.</p>
+            </div>
+          </div>
+          <div class="replica-panel">
+            <table>
+              <thead>
+                <tr><th style="width:56px">ID</th><th>Name</th><th style="width:90px">Tier</th><th style="width:190px">Created</th><th style="width:130px"></th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono dim">1</td>
+                  <td class="mono" style="color:var(--text-h)">acme-demo</td>
+                  <td><span class="pill pill--accent">pro</span></td>
+                  <td class="mono dim">2026-03-14 09:12</td>
+                  <td style="text-align:right"><button class="btn-sm">Hide keys</button></td>
+                </tr>
+                <tr>
+                  <td colspan="5" style="padding:0;background:var(--subtle)">
+                    <div class="keys-inset">
+                      <div class="reveal-once">
+                        <div style="flex:1;min-width:0">
+                          <div class="lbl">New key — shown once, copy it now</div>
+                          <div class="key">gw_demo_5f8a3c1e9b2d4f60a17c8e93b5d2f401</div>
+                        </div>
+                        <button class="btn-sm">Copy</button>
+                      </div>
+                      <table>
+                        <thead>
+                          <tr><th style="width:56px">ID</th><th style="width:200px">Prefix</th><th style="width:110px">Status</th><th>Created</th><th style="width:110px"></th></tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td class="mono dim">1</td>
+                            <td class="mono">gw_demo_5f8a…</td>
+                            <td><span class="pill pill--ok"><span class="dot"></span>active</span></td>
+                            <td class="mono dim">2026-03-14 09:12</td>
+                            <td style="text-align:right"><button class="btn-sm" style="color:var(--err)">Revoke</button></td>
+                          </tr>
+                          <tr>
+                            <td class="mono dim">4</td>
+                            <td class="mono">gw_demo_a91c…</td>
+                            <td><span class="pill pill--err">revoked</span></td>
+                            <td class="mono dim">2026-02-02 11:40</td>
+                            <td style="text-align:right" class="dim">—</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                      <p class="dim" style="font-size:12px;margin:12px 0 0">
+                        Keys are stored as a SHA-256 hash. The prefix is the only part the
+                        gateway keeps in the clear, and it exists to narrow the lookup — not
+                        to authenticate.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="mono dim">2</td>
+                  <td class="mono" style="color:var(--text-h)">acme-free-demo</td>
+                  <td><span class="pill">free</span></td>
+                  <td class="mono dim">2026-03-14 09:12</td>
+                  <td style="text-align:right"><button class="btn-sm">Show keys</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- models -->
+        <div class="rep-pane" data-pane="models">
+          <div class="replica-head">
+            <div>
+              <h2>Model versions</h2>
+              <p>Weighted A/B routing is sticky per tenant — a stable hash keeps the same tenant on the same version across requests.</p>
+            </div>
+          </div>
+
+          <div class="replica-panel split-card">
+            <div class="split-top">
+              <div>
+                <div class="field-label">family</div>
+                <div class="fam">clinc150-intent</div>
+              </div>
+              <div class="facts">
+                <div>default → clinc150-intent-v1</div>
+                <div>sticky by tenant hash</div>
+              </div>
+            </div>
+            <div class="split-bar">
+              <div class="seg" style="width:80%">clinc150-intent-v1 · 80%</div>
+              <div class="seg seg--alt" style="width:20%">v2 · 20%</div>
+            </div>
+            <div class="shadow-chip">shadow → clinc150-intent-candidate · mirrored, response discarded</div>
+          </div>
+
+          <div class="replica-panel split-card">
+            <div class="split-top">
+              <div>
+                <div class="field-label">family</div>
+                <div class="fam">qwen2.5-0.5b-instruct</div>
+              </div>
+              <div class="facts">
+                <div>default → qwen2.5-0.5b-instruct-v1</div>
+                <div>sticky by tenant hash</div>
+              </div>
+            </div>
+            <div class="split-bar">
+              <div class="seg" style="width:100%">qwen2.5-0.5b-instruct-v1 · 100%</div>
+            </div>
+          </div>
+
+          <div class="replica-panel">
+            <table>
+              <thead>
+                <tr>
+                  <th>Alias</th><th>Family</th><th style="width:110px">Pool</th><th style="width:100px">Status</th>
+                  <th style="width:90px">Default</th><th class="num" style="width:80px">Weight</th><th style="width:210px"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono" style="color:var(--text-h)">clinc150-intent-v1</td>
+                  <td class="mono dim">clinc150-intent</td>
+                  <td><span class="pill">fast-path</span></td>
+                  <td><span class="pill pill--ok">active</span></td>
+                  <td><span class="pill pill--accent">default</span></td>
+                  <td class="num">80</td>
+                  <td style="text-align:right"><button class="btn-sm">Deactivate</button></td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color:var(--text-h)">clinc150-intent-v2</td>
+                  <td class="mono dim">clinc150-intent</td>
+                  <td><span class="pill">fast-path</span></td>
+                  <td><span class="pill pill--ok">active</span></td>
+                  <td></td>
+                  <td class="num">20</td>
+                  <td style="text-align:right"><button class="btn-sm">Make default</button> <button class="btn-sm">Deactivate</button></td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color:var(--text-h)">clinc150-intent-candidate</td>
+                  <td class="mono dim">clinc150-intent</td>
+                  <td><span class="pill">fast-path</span></td>
+                  <td><span class="pill pill--warn">shadow</span></td>
+                  <td></td>
+                  <td class="num">0</td>
+                  <td style="text-align:right"><button class="btn-sm">Make default</button> <button class="btn-sm">Activate</button></td>
+                </tr>
+                <tr>
+                  <td class="mono" style="color:var(--text-h)">qwen2.5-0.5b-instruct-v1</td>
+                  <td class="mono dim">qwen2.5-0.5b-instruct</td>
+                  <td><span class="pill">slow-path</span></td>
+                  <td><span class="pill pill--ok">active</span></td>
+                  <td><span class="pill pill--accent">default</span></td>
+                  <td class="num">100</td>
+                  <td style="text-align:right"><button class="btn-sm">Deactivate</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- usage -->
+        <div class="rep-pane" data-pane="usage">
+          <div class="replica-head">
+            <div>
+              <h2>Usage <span class="pill" style="vertical-align:middle">sample data</span></h2>
+              <p>Aggregated from <code>request_logs</code>, written asynchronously after each request completes — metering never sits on the hot path.</p>
+            </div>
+          </div>
+          <div class="tiles">
+            <div class="tile"><div class="k">Total requests</div><div class="v">14,207</div><div class="s">all tenants, all time</div></div>
+            <div class="tile"><div class="k">Avg latency</div><div class="v">27.4 ms</div><div class="s">request-weighted, both pools</div></div>
+            <div class="tile"><div class="k">Cache hit rate</div><div class="v">61.2%</div><div class="s">/v1/predict only</div></div>
+            <div class="tile"><div class="k">Error rate</div><div class="v">0.4%</div><div class="s">52 non-2xx</div></div>
+          </div>
+          <div class="replica-panel">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tenant</th><th class="num">Total requests</th><th class="num">Avg latency</th>
+                  <th class="num">Cache hit rate</th><th class="num">Error rate</th><th class="num">Degraded rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="mono" style="color:var(--text-h);margin-right:8px">acme-demo</span><span class="pill pill--accent">pro</span></td>
+                  <td class="num">12,481</td>
+                  <td class="num">24.1 ms</td>
+                  <td class="num">63.8%<div class="microbar"><span style="width:63.8%"></span></div></td>
+                  <td class="num">0.2%<div class="microbar err"><span style="width:2%"></span></div></td>
+                  <td class="num">0.0%<div class="microbar warn"><span style="width:0%"></span></div></td>
+                </tr>
+                <tr>
+                  <td><span class="mono" style="color:var(--text-h);margin-right:8px">acme-free-demo</span><span class="pill">free</span></td>
+                  <td class="num">1,726</td>
+                  <td class="num">51.9 ms</td>
+                  <td class="num">44.1%<div class="microbar"><span style="width:44.1%"></span></div></td>
+                  <td class="num">1.9%<div class="microbar err"><span style="width:19%"></span></div></td>
+                  <td class="num">0.6%<div class="microbar warn"><span style="width:6%"></span></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="dim" style="font-size:12.5px;margin-top:12px">
+            <strong style="color:var(--text-h);font-weight:500">Degraded</strong> is a
+            soft-failed success: the breaker was open, so a canned response was served at
+            HTTP 200 instead of an error — which is why it is counted separately from the
+            error rate rather than folded into it.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="stepper">
+      <span class="where">step 4 of 4</span>
+      <div style="display:flex;gap:10px">
+        <a class="btn" href="#/">Back to the overview</a>
+        <a class="btn btn-primary" href="https://github.com/Sameer0Rai/ml-serving-system" target="_blank" rel="noopener">Read the source ↗</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="chips-row">
+      <span class="chip">Java 17 / Spring WebFlux</span>
+      <span class="chip">FastAPI / ONNX Runtime</span>
+      <span class="chip">llama.cpp / GGUF</span>
+      <span class="chip">Postgres · Redis</span>
+      <span class="chip">React / TypeScript</span>
+      <span class="chip">Prometheus · Grafana</span>
+    </div>
+    <p class="limits">
+      Deployed on free-tier infrastructure, so cold starts are expected. The API key used
+      by this page is a seeded demo key, intentionally public and rate-limited — fine for
+      trying this walkthrough, not meant for anything beyond it. Source, design rationale
+      and load-test writeups on
+      <a href="https://github.com/Sameer0Rai/ml-serving-system" target="_blank" rel="noopener">GitHub</a>.
+    </p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var GATEWAY = "https://ml-serving-system-gateway.onrender.com";
+  var DEMO_KEY = "gw_demo_5f8a3c1e9b2d4f60a17c8e93b5d2f401";
+  var CLASSIFY_MODEL = "clinc150-intent";
+  var GENERATE_MODEL = "qwen2.5-0.5b-instruct";
+
+  function $(id) { return document.getElementById(id); }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ---- router ------------------------------------------------------
+  // Four steps plus an overview, each a real URL so a resume link can
+  // point straight at one of them.
+
+  var VIEWS = ["overview", "classify", "generate", "load", "console"];
+
+  function route() {
+    var name = (location.hash || "#/").replace("#/", "") || "overview";
+    if (VIEWS.indexOf(name) === -1) name = "overview";
+
+    VIEWS.forEach(function (v) {
+      var el = $("view-" + v);
+      if (el) el.classList.toggle("active", v === name);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll("#rail a"), function (a) {
+      a.classList.toggle("active", a.getAttribute("data-step") === name);
+    });
+
+    document.title =
+      name === "overview"
+        ? "ML Serving Gateway — live demo"
+        : "ML Serving Gateway — " + name;
+
+    window.scrollTo(0, 0);
+    if (name === "load") drawSweep();
+  }
+
+  window.addEventListener("hashchange", route);
+
+  // ---- curl snippets ------------------------------------------------
+  // Kept in sync with whatever is in the box, so the copy someone pastes
+  // into a terminal is the request they just sent.
+
+  function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+
+  function updateClassifyCurl() {
+    var body = JSON.stringify({ model: CLASSIFY_MODEL, texts: [$("classify-input").value] });
+    $("classify-curl").textContent =
+      "curl -X POST " + GATEWAY + "/v1/predict \\\n" +
+      '  -H "Authorization: Bearer ' + DEMO_KEY + '" \\\n' +
+      '  -H "Content-Type: application/json" \\\n' +
+      "  -d " + shellQuote(body);
+  }
+
+  function updateGenerateCurl() {
+    var body = JSON.stringify({
+      model: GENERATE_MODEL,
+      prompt: $("generate-input").value,
+      max_tokens: clampTokens($("generate-tokens").value),
+    });
+    $("generate-curl").textContent =
+      "curl -N -X POST " + GATEWAY + "/v1/generate \\\n" +
+      '  -H "Authorization: Bearer ' + DEMO_KEY + '" \\\n' +
+      '  -H "Content-Type: application/json" \\\n' +
+      "  -d " + shellQuote(body);
+  }
+
+  function clampTokens(raw) {
+    return Math.max(1, Math.min(128, parseInt(raw, 10) || 24));
+  }
+
+  // ---- shared status line -------------------------------------------
+  // The cold start is the honest headline risk of a free tier, so the
+  // wait is narrated with a live elapsed counter instead of a spinner
+  // that says nothing.
+
+  function startWaiting(container, message) {
+    container.innerHTML =
+      '<div class="pane-body"><div class="status-line"><span class="spinner"></span>' +
+      '<span data-msg>' + escapeHtml(message) + '</span>' +
+      '<span class="mono dim" data-elapsed>0.0s</span></div></div>';
+    var started = performance.now();
+    var el = container.querySelector("[data-elapsed]");
+    var msg = container.querySelector("[data-msg]");
+    var timer = setInterval(function () {
+      var s = (performance.now() - started) / 1000;
+      if (el) el.textContent = s.toFixed(1) + "s";
+      if (msg && s > 6) msg.textContent = "Still waking the service — free tiers sleep after ~15 min idle…";
+    }, 100);
+    return {
+      stop: function () { clearInterval(timer); return (performance.now() - started) / 1000; },
+    };
+  }
+
+  // ---- trace rendering ------------------------------------------------
+  // Only two timings are actually measured server-side (total gateway time
+  // and worker time), so those are the only two numbers shown as numbers.
+  // Every other stage is reported as "this request went through it" --
+  // inventing a per-stage millisecond figure would be a nicer-looking lie.
+
+  function traceRow(icon, iconClass, stage, why, ms, faint) {
+    return (
+      '<div class="trace-row">' +
+      '<span class="icon ' + iconClass + '">' + icon + "</span>" +
+      '<span class="body"><span class="stage">' + escapeHtml(stage) + "</span>" +
+      '<div class="why">' + why + "</div></span>" +
+      '<span class="ms' + (faint ? " faint" : "") + '">' + ms + "</span>" +
+      "</div>"
+    );
+  }
+
+  function renderPredictTrace(body, roundTripMs) {
+    var worker = body.cache_hit ? 0 : body.worker_latency_ms;
+    var overhead = Math.max(0, body.gateway_latency_ms - worker);
+    var total = Math.max(body.gateway_latency_ms, 0.01);
+    var version = body.worker_model_version || body.model_version || "unknown";
+    var network = Math.max(0, roundTripMs - body.gateway_latency_ms);
+
+    var rows =
+      traceRow("✓", "", "auth", "Key prefix looked up, SHA-256 compared, tenant resolved to <code>acme-demo</code>", "passed", true) +
+      traceRow("✓", "", "rate limit", "Redis token bucket — the check and the decrement are one atomic Lua script", "passed", true) +
+      traceRow("◆", "icon--route", "route", "A/B split, sticky by tenant hash → <code>" + escapeHtml(body.model_version || version) + "</code>", "passed", true) +
+      (body.cache_hit
+        ? traceRow("✓", "", "cache", "<strong>Hit</strong> — this exact text was classified before, so the worker was never called", "served", false)
+        : traceRow("○", "icon--miss", "cache", "Miss — first time this text was seen. Send it again to take the hit path", "miss", true)) +
+      (body.cache_hit
+        ? ""
+        : traceRow("✓", "", "admission control", "In-flight count below N (N = target rps × latency budget), so it was admitted", "passed", true) +
+          traceRow("✓", "", "fair queue", "Deficit round robin across tenants competing for the fast-path pool", "passed", true) +
+          traceRow("✓", "", "worker call", "fast-path worker — ONNX int8, dynamically batched with whatever else arrived", body.worker_latency_ms.toFixed(1) + " ms", false)) +
+      traceRow("↗", "icon--async", "shadow mirror", "Candidate version mirrored fire-and-forget; its response is discarded and its failures cannot reach you", "async", true) +
+      traceRow("✓", "", "metering", "Written to <code>request_logs</code> after the response was sent, never on the hot path", "async", true);
+
+    var workerPct = (worker / total) * 100;
+    var overheadPct = (overhead / total) * 100;
+
+    var legend = body.cache_hit
+      ? '<span><i style="background:color-mix(in srgb, var(--accent-solid) 40%, var(--dim))"></i>gateway ' +
+        body.gateway_latency_ms.toFixed(1) + " ms — worker never called</span>"
+      : '<span><i style="background:var(--accent-solid)"></i>worker ' + worker.toFixed(1) + " ms</span>" +
+        '<span><i style="background:color-mix(in srgb, var(--accent-solid) 40%, var(--dim))"></i>rest of the gateway span ' +
+        overhead.toFixed(1) + " ms</span>";
+
+    var explanation = body.cache_hit
+      ? "Served from Redis, so the only measured span is the gateway's own " +
+        body.gateway_latency_ms.toFixed(1) + " ms — the worker did no work at all. "
+      : "Two spans are actually measured: " + body.gateway_latency_ms.toFixed(1) +
+        " ms end to end inside the gateway, and " + worker.toFixed(1) +
+        " ms of that inside the worker. " +
+        (overhead > 1500
+          ? "The gap is large here because the worker was still waking up — on a warm container it is single-digit milliseconds of filters and lookups, not seconds. "
+          : "");
+
+    // Only worth stating when the client-side clock agrees with the
+    // server's own span; a browser tab that was backgrounded mid-request
+    // can report a round trip shorter than the work it waited on.
+    var networkNote =
+      roundTripMs > body.gateway_latency_ms
+        ? "The other " + network.toFixed(0) + " ms of your " + roundTripMs.toFixed(0) +
+          " ms round trip is network and TLS between your browser and the service."
+        : "";
+
+    return (
+      '<div class="trace-head">' +
+      "<h3>What just happened</h3>" +
+      "<p>Every stage this request actually passed through, in order.</p>" +
+      "</div>" +
+      '<div class="trace-list">' + rows + "</div>" +
+      '<div class="split-time">' +
+      '<div class="bar">' +
+      '<i class="worker" style="width:' + workerPct + '%"></i>' +
+      '<i class="gw" style="width:' + overheadPct + '%"></i>' +
+      "</div>" +
+      '<div class="legend">' + legend + "</div>" +
+      '<p class="dim" style="font-size:12px;margin:10px 0 0">' +
+      explanation +
+      "Per-stage timings are not instrumented, so the stages above report the path this " +
+      "request took, not a duration each. " + networkNote +
+      "</p>" +
+      "</div>"
+    );
+  }
+
+  function renderGenerateTrace(done, ttftMs, roundTripMs) {
+    var rows =
+      traceRow("✓", "", "auth", "Same filter chain as <code>/v1/predict</code> — one auth path, not two", "passed", true) +
+      traceRow("✓", "", "rate limit", "Same atomic token bucket, keyed on the tenant", "passed", true) +
+      traceRow("◆", "icon--route", "route", "Resolved to <code>" + escapeHtml(done.model_version || GENERATE_MODEL) + "</code>", "passed", true) +
+      traceRow("○", "icon--miss", "cache", "Skipped by design — a token stream is not cacheable the way a batch result is", "n/a", true) +
+      traceRow("✓", "", "admission control", "slow-path budget is deliberately tiny: N = 1 rps × 8 s, so it sheds early rather than queueing forever", "passed", true) +
+      traceRow("✓", "", "fair queue", "Concurrency cap of 1 — llama.cpp here serves one generation at a time", "passed", true) +
+      traceRow("✓", "", "deadline", "Remaining budget sent to the worker as <code>X-Deadline-Epoch-Ms</code> so it can drop expired work", "passed", true) +
+      (done.degraded
+        ? traceRow("!", "icon--miss", "circuit breaker", "<strong>Open</strong> — this response is the canned degraded fallback, not a live generation", "degraded", false)
+        : traceRow("✓", "", "worker call", "slow-path worker streamed tokens back over SSE as they were produced", done.latency_ms.toFixed(0) + " ms", false));
+
+    var tps = done.latency_ms > 0 ? (done.tokens_generated / (done.latency_ms / 1000)).toFixed(2) : "—";
+
+    return (
+      '<div class="trace-head">' +
+      "<h3>What just happened</h3>" +
+      "<p>The same pipeline as step 1, with the two stages that differ called out.</p>" +
+      "</div>" +
+      '<div class="trace-list">' + rows + "</div>" +
+      '<div class="split-time">' +
+      '<div class="legend" style="margin-top:0">' +
+      "<span>" + done.tokens_generated + " tokens</span>" +
+      "<span>" + tps + " tok/s</span>" +
+      "<span>first token at " + (ttftMs / 1000).toFixed(1) + "s</span>" +
+      "<span>round trip " + (roundTripMs / 1000).toFixed(1) + "s</span>" +
+      "</div>" +
+      '<p class="dim" style="font-size:12px;margin:10px 0 0">' +
+      "Time to first token is measured in your browser; " + done.latency_ms.toFixed(0) +
+      " ms is the gateway's own figure for the generation. A ~500M-parameter model on a " +
+      "free-tier CPU is the point of the slow path — it exists so the fast path is not the only shape of traffic." +
+      "</p>" +
+      "</div>"
+    );
+  }
+
+  // ---- step 1: classify ---------------------------------------------
+
+  var classifyBtn = $("classify-btn");
+  var classifyInput = $("classify-input");
+  var classifyResult = $("classify-result");
+  var classifyTrace = $("classify-trace");
+
+  Array.prototype.forEach.call($("classify-examples").children, function (chip) {
+    chip.addEventListener("click", function () {
+      classifyInput.value = chip.textContent.trim();
+      updateClassifyCurl();
+      classifyInput.focus();
+    });
+  });
+
+  classifyInput.addEventListener("input", updateClassifyCurl);
+
+  classifyInput.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") classifyBtn.click();
+  });
+
+  classifyBtn.addEventListener("click", function () {
+    var text = classifyInput.value.trim();
+    if (!text) return;
+
+    classifyBtn.disabled = true;
+    classifyTrace.classList.add("preview");
+    var waiting = startWaiting(classifyResult, "Sending through the gateway…");
+    var started = performance.now();
+
+    fetch(GATEWAY + "/v1/predict", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + DEMO_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: CLASSIFY_MODEL, texts: [text] }),
+    })
+      .then(function (res) {
+        return res.json().then(function (body) { return { res: res, body: body }; });
+      })
+      .then(function (r) {
+        waiting.stop();
+        var roundTrip = performance.now() - started;
+        if (!r.res.ok) {
+          classifyResult.innerHTML =
+            '<div class="pane-body"><div class="error-box">' + r.res.status + ": " +
+            escapeHtml(r.body.error || "request failed") + "</div></div>";
+          return;
+        }
+        classifyResult.innerHTML = renderClassifyResult(r.body, roundTrip);
+        classifyTrace.innerHTML = renderPredictTrace(r.body, roundTrip);
+        classifyTrace.classList.remove("preview");
+      })
+      .catch(function (err) {
+        waiting.stop();
+        classifyResult.innerHTML =
+          '<div class="pane-body"><div class="error-box">Request failed: ' +
+          escapeHtml(String(err.message || err)) +
+          ". The service may still be waking up — try again in a few seconds.</div></div>";
+      })
+      .then(function () { classifyBtn.disabled = false; });
+  });
+
+  function renderClassifyResult(body, roundTripMs) {
+    var results = body.results || [];
+    var top = results[0];
+    if (!top) {
+      return '<div class="pane-body"><div class="error-box">No result returned.</div></div>';
+    }
+
+    // The worker returns the top prediction only; anything else shown as a
+    // runner-up would be invented, so the confidence bar stands alone.
+    var html =
+      '<div class="result">' +
+      '<div class="dim" style="font-size:12px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em">top intent</div>' +
+      '<div class="label-line"><span class="top-label">' + escapeHtml(top.label) + "</span>" +
+      '<span class="score">' + (top.score * 100).toFixed(1) + "%</span></div>" +
+      '<div class="runner top"><span class="name">confidence</span>' +
+      '<span class="track"><span style="width:' + Math.min(100, top.score * 100) + '%"></span></span>' +
+      '<span class="pctv">' + (top.score * 100).toFixed(1) + "%</span></div>";
+
+    if (results.length > 1) {
+      html += results.slice(1).map(function (r) {
+        return (
+          '<div class="runner"><span class="name">' + escapeHtml(r.label) + "</span>" +
+          '<span class="track"><span style="width:' + Math.min(100, r.score * 100) + '%"></span></span>' +
+          '<span class="pctv">' + (r.score * 100).toFixed(1) + "%</span></div>"
+        );
+      }).join("");
+    }
+
+    html +=
+      '<div class="badges">' +
+      '<span class="pill ' + (body.cache_hit ? "pill--ok" : "") + '">' +
+      (body.cache_hit ? "cache hit" : "cache miss") + "</span>" +
+      '<span class="pill">gateway ' + body.gateway_latency_ms.toFixed(1) + "ms</span>" +
+      (body.cache_hit ? "" : '<span class="pill">worker ' + body.worker_latency_ms.toFixed(1) + "ms</span>") +
+      '<span class="pill">round trip ' + roundTripMs.toFixed(0) + "ms</span>" +
+      '<span class="pill pill--accent">' + escapeHtml(body.worker_model_version || body.model_version || "") + "</span>" +
+      "</div>" +
+      "</div>";
+
+    return html;
+  }
+
+  // ---- step 2: generate (SSE over fetch) -----------------------------
+
+  var generateBtn = $("generate-btn");
+  var generateInput = $("generate-input");
+  var generateTokens = $("generate-tokens");
+  var generateResult = $("generate-result");
+  var generateTrace = $("generate-trace");
+
+  generateInput.addEventListener("input", updateGenerateCurl);
+  generateTokens.addEventListener("input", updateGenerateCurl);
+
+  generateBtn.addEventListener("click", function () {
+    var prompt = generateInput.value.trim();
+    if (!prompt) return;
+
+    generateBtn.disabled = true;
+    generateTrace.classList.add("preview");
+    var waiting = startWaiting(generateResult, "Opening the stream…");
+    var started = performance.now();
+    var ttft = null;
+    var textEl = null;
+
+    function ensureTextTarget() {
+      if (textEl) return textEl;
+      waiting.stop();
+      generateResult.innerHTML =
+        '<div class="pane-body"><p class="gen-text" id="gen-text"></p></div>';
+      textEl = $("gen-text");
+      return textEl;
+    }
+
+    function fail(message) {
+      waiting.stop();
+      var box = '<div class="error-box">' + escapeHtml(message) + "</div>";
+      if (textEl) {
+        textEl.parentNode.insertAdjacentHTML("beforeend", box);
+      } else {
+        generateResult.innerHTML = '<div class="pane-body">' + box + "</div>";
+      }
+    }
+
+    fetch(GATEWAY + "/v1/generate", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + DEMO_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: GENERATE_MODEL,
+        prompt: prompt,
+        max_tokens: clampTokens(generateTokens.value),
+      }),
+    })
+      .then(function (res) {
+        if (!res.ok || !res.body) {
+          fail(res.status + ": request failed.");
+          return;
+        }
+
+        var reader = res.body.getReader();
+        var decoder = new TextDecoder();
+        var buffer = "";
+
+        function handleFrame(frame) {
+          var line = frame.split("\n").find(function (l) { return l.indexOf("data:") === 0; });
+          if (!line) return;
+          var jsonStr = line.slice(5).trim();
+          if (!jsonStr) return;
+          var event;
+          try { event = JSON.parse(jsonStr); } catch (e) { return; }
+
+          if (event.error) {
+            fail(event.error);
+            return;
+          }
+          if (event.token !== undefined) {
+            if (ttft === null) ttft = performance.now() - started;
+            ensureTextTarget().textContent += event.token;
+            return;
+          }
+          if (event.done) {
+            var roundTrip = performance.now() - started;
+            ensureTextTarget();
+            var badges =
+              '<div class="badges">' +
+              '<span class="pill">' + event.tokens_generated + " tokens</span>" +
+              '<span class="pill">' + (event.latency_ms / 1000).toFixed(1) + "s generation</span>" +
+              '<span class="pill">first token ' + ((ttft || 0) / 1000).toFixed(1) + "s</span>" +
+              '<span class="pill pill--accent">' + escapeHtml(event.model_version || "") + "</span>" +
+              "</div>";
+            textEl.parentNode.insertAdjacentHTML("beforeend", badges);
+            if (event.degraded) {
+              textEl.parentNode.insertAdjacentHTML(
+                "beforeend",
+                '<div class="degraded-box">Circuit breaker is open — this is the canned degraded ' +
+                  "response, served at HTTP 200 with an explicit flag rather than as an error.</div>"
+              );
+            }
+            generateTrace.innerHTML = renderGenerateTrace(event, ttft || 0, roundTrip);
+            generateTrace.classList.remove("preview");
+          }
+        }
+
+        function consume(chunk, flush) {
+          buffer += chunk;
+          var frames = buffer.split("\n\n");
+          buffer = flush ? "" : frames.pop();
+          frames.forEach(handleFrame);
+          if (flush && buffer) handleFrame(buffer);
+        }
+
+        function pump() {
+          return reader.read().then(function (r) {
+            if (r.value) consume(decoder.decode(r.value, { stream: true }), false);
+            if (r.done) {
+              consume(decoder.decode(), true);
+              return;
+            }
+            return pump();
+          });
+        }
+
+        return pump();
+      })
+      .catch(function (err) {
+        fail("Request failed: " + String(err.message || err) + ". The service may still be waking up.");
+      })
+      .then(function () {
+        waiting.stop();
+        generateBtn.disabled = false;
+      });
+  });
+
+  // ---- step 3: the sweep chart ---------------------------------------
+  // Real 20-VU sweep data from load-test/results/week4-sweep.md. Drawn
+  // rather than screenshotted so both series share one x axis and the
+  // knee at 1ms is visible in both at once.
+
+  var SWEEP = [
+    { wait: 0, rps: 342.5, p50: 57.17 },
+    { wait: 1, rps: 694.1, p50: 27.31 },
+    { wait: 2, rps: 570.7, p50: 33.96 },
+    { wait: 5, rps: 583.8, p50: 33.74 },
+    { wait: 10, rps: 598.4, p50: 32.44 },
+    { wait: 25, rps: 355.1, p50: 53.09 },
+    { wait: 50, rps: 243.7, p50: 82.37 },
+    { wait: 100, rps: 154.6, p50: 131.68 },
+  ];
+
+  var sweepDrawn = false;
+
+  function drawSweep() {
+    if (sweepDrawn) return;
+    sweepDrawn = true;
+
+    var svg = $("sweep-chart");
+    var W = 720, H = 260, L = 46, R = 44, T = 16, B = 34;
+    var plotW = W - L - R, plotH = H - T - B;
+
+    // Even spacing per sample: the wait values are 0..100 but the
+    // interesting detail is all between 0 and 10, and a linear axis would
+    // crush it into the left edge.
+    var x = function (i) { return L + (i / (SWEEP.length - 1)) * plotW; };
+    var maxRps = 750, maxP50 = 140;
+    var yRps = function (v) { return T + plotH - (v / maxRps) * plotH; };
+    var yP50 = function (v) { return T + plotH - (v / maxP50) * plotH; };
+
+    var parts = [];
+
+    [0, 250, 500, 750].forEach(function (v) {
+      var y = yRps(v);
+      parts.push('<line x1="' + L + '" y1="' + y + '" x2="' + (W - R) + '" y2="' + y +
+        '" stroke="var(--border)" stroke-width="1" />');
+      parts.push('<text x="' + (L - 8) + '" y="' + (y + 3) + '" text-anchor="end">' + v + "</text>");
+    });
+
+    [0, 70, 140].forEach(function (v) {
+      parts.push('<text x="' + (W - R + 8) + '" y="' + (yP50(v) + 3) + '">' + v + "ms</text>");
+    });
+
+    var rpsPath = SWEEP.map(function (d, i) { return (i ? "L" : "M") + x(i) + " " + yRps(d.rps); }).join(" ");
+    var p50Path = SWEEP.map(function (d, i) { return (i ? "L" : "M") + x(i) + " " + yP50(d.p50); }).join(" ");
+
+    var areaPath = rpsPath + " L" + x(SWEEP.length - 1) + " " + yRps(0) + " L" + x(0) + " " + yRps(0) + " Z";
+    parts.push('<path d="' + areaPath + '" fill="var(--accent-bg)" />');
+    parts.push('<path d="' + p50Path + '" fill="none" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="4 3" />');
+    parts.push('<path d="' + rpsPath + '" fill="none" stroke="var(--accent)" stroke-width="2" />');
+
+    SWEEP.forEach(function (d, i) {
+      parts.push('<circle cx="' + x(i) + '" cy="' + yRps(d.rps) + '" r="3" fill="var(--accent)" />');
+      parts.push('<circle cx="' + x(i) + '" cy="' + yP50(d.p50) + '" r="2.5" fill="var(--dim)" />');
+      parts.push('<text x="' + x(i) + '" y="' + (H - 12) + '" text-anchor="middle">' + d.wait + "</text>");
+    });
+
+    // The knee itself, called out rather than left to be inferred.
+    var kneeX = x(1), kneeY = yRps(694.1);
+    parts.push('<line x1="' + kneeX + '" y1="' + (kneeY - 6) + '" x2="' + kneeX + '" y2="' + T +
+      '" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />');
+    parts.push('<text x="' + (kneeX + 8) + '" y="' + (T + 12) + '" fill="var(--accent)">694.1 req/s · 27.31ms p50</text>');
+    parts.push('<text x="' + L + '" y="' + (H - 12) + '" text-anchor="middle" opacity="0.001">0</text>');
+    parts.push('<text x="' + (W / 2) + '" y="' + H + '" text-anchor="middle">max_wait_ms</text>');
+
+    svg.innerHTML = parts.join("");
+  }
+
+  // ---- step 4: replica tabs -------------------------------------------
+
+  var tabs = $("replica-tabs");
+  tabs.addEventListener("click", function (e) {
+    var btn = e.target.closest("button");
+    if (!btn) return;
+    var pane = btn.getAttribute("data-pane");
+    Array.prototype.forEach.call(tabs.children, function (b) {
+      b.classList.toggle("active", b === btn);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".rep-pane"), function (p) {
+      p.classList.toggle("active", p.getAttribute("data-pane") === pane);
+    });
+  });
+
+  // ---- pre-warm ------------------------------------------------------
+  // GET /status is a pure liveness check -- no DB write, no model call, so
+  // firing it the moment the page loads costs nothing and cannot pollute
+  // request_logs or the usage numbers the console step shows off. It only
+  // wakes the gateway container itself (JVM start, DB/Redis connection
+  // pool) while the visitor is still reading the overview; it does not
+  // reach into the fast-path/slow-path workers, which only wake on a real
+  // proxied request -- so the cold-start note and the elapsed-time status
+  // line in steps 1-2 stay in place rather than being replaced by this.
+  function prewarmGateway() {
+    try {
+      fetch(GATEWAY + "/status", { mode: "cors" }).catch(function () {});
+    } catch (e) {
+      /* fetch itself can throw in some sandboxed embeds -- never let a
+         pre-warm attempt break page load */
+    }
+  }
+
+  // ---- boot ------------------------------------------------------------
+
+  updateClassifyCurl();
+  updateGenerateCurl();
+  prewarmGateway();
+  route();
+})();
+</script>
+
+</body>
+</html>

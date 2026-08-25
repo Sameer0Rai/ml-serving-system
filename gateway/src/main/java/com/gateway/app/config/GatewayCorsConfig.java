@@ -19,6 +19,11 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
  * key is intentionally public, per README) meant to be called from the
  * public product demo page, not a same-origin app.
  *
+ * /status is scoped to any origin too, GET only: the public demo page
+ * pings it on load to pre-warm a sleeping free-tier instance before the
+ * visitor reaches the first interactive step, and that ping needs to
+ * clear CORS the same as the POST endpoints do.
+ *
  * Ordered ahead of ApiKeyAuthFilter (@Order(10)) / AdminAuthFilter
  * (@Order(15)) deliberately: a browser's CORS preflight (OPTIONS) carries
  * no Authorization header, so if either auth filter ran first it would
@@ -44,10 +49,17 @@ public class GatewayCorsConfig {
         demoConfig.addAllowedHeader("*");
         demoConfig.setAllowCredentials(false);
 
+        CorsConfiguration statusConfig = new CorsConfiguration();
+        statusConfig.addAllowedOriginPattern("*");
+        statusConfig.addAllowedMethod("GET");
+        statusConfig.addAllowedHeader("*");
+        statusConfig.setAllowCredentials(false);
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/admin/**", adminConfig);
         source.registerCorsConfiguration("/v1/predict", demoConfig);
         source.registerCorsConfiguration("/v1/generate", demoConfig);
+        source.registerCorsConfiguration("/status", statusConfig);
         return new CorsWebFilter(source);
     }
 }

@@ -15,13 +15,18 @@ not an ML project with a backend bolted on.
 
 ## Live demo
 
-Three services, live on free-tier infrastructure (expect a **~50s cold
-start** on the first request if a service has been idle — free tiers sleep
-after inactivity and wake on the next request):
+**[Try the guided walkthrough ↗](https://sameer0rai.github.io/ml-serving-system/)**
+— classify an intent, stream a generation, see what the gateway does under
+load, and browse a replica of the admin console, all against the actual
+deployed service. Free-tier hosting sleeps after ~15 minutes idle, so
+expect a **~50s cold start** on the first request if nothing's hit it
+recently — the walkthrough pings the gateway on load to get a head start
+on that wait.
 
-None of these three services serve anything at their bare root URL (no
-landing page — they're API-only backends) — click through to the linked
-path below, not the domain itself:
+The three backend services are also reachable directly. None of them
+serve anything at their bare root URL (no landing page — they're API-only
+backends) — click through to the linked path below, not the domain
+itself:
 
 | Service | URL |
 |---|---|
