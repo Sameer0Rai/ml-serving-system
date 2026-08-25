@@ -4,6 +4,9 @@
 
 const BASE_URL = import.meta.env.VITE_GATEWAY_URL ?? "http://localhost:8090";
 
+/** Host:port of the gateway this console is pointed at, for the header chip. */
+export const gatewayLabel = BASE_URL.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
 export interface Credentials {
   username: string;
   password: string;
@@ -60,19 +63,50 @@ export class ApiError extends Error {
   }
 }
 
+// Reachability, derived from the calls the pages already make rather than
+// from a polling healthcheck: /status isn't CORS-enabled for this origin
+// (only /api/admin/** is), and a second timer hitting the gateway to learn
+// something every real call already tells us would be noise.
+export type Reachability = "unknown" | "up" | "unreachable";
+
+let reachability: Reachability = "unknown";
+const reachabilityListeners = new Set<(state: Reachability) => void>();
+
+export function onReachabilityChange(listener: (state: Reachability) => void): () => void {
+  reachabilityListeners.add(listener);
+  listener(reachability);
+  return () => reachabilityListeners.delete(listener);
+}
+
+function setReachability(next: Reachability) {
+  if (next === reachability) return;
+  reachability = next;
+  for (const listener of reachabilityListeners) listener(next);
+}
+
 async function request<T>(
   credentials: Credentials,
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      Authorization: `Basic ${btoa(`${credentials.username}:${credentials.password}`)}`,
-      ...options.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      ...options,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        Authorization: `Basic ${btoa(`${credentials.username}:${credentials.password}`)}`,
+        ...options.headers,
+      },
+    });
+  } catch (err) {
+    // fetch only rejects when the request never got an answer -- that,
+    // and not a 4xx/5xx, is what "unreachable" means.
+    setReachability("unreachable");
+    throw err;
+  }
+  // Any HTTP response, 401 included, proves the gateway answered.
+  setReachability("up");
   if (!res.ok) {
     throw new ApiError(res.status, `${options.method ?? "GET"} ${path} -> ${res.status}`);
   }

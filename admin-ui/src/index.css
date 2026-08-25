@@ -1,31 +1,71 @@
-:root {
-  --text: #3f3d45;
-  --text-h: #08060d;
-  --bg: #fff;
-  --bg-alt: #f7f6f9;
-  --border: #e5e4e7;
-  --accent: #7c3aed;
-  --accent-bg: rgba(124, 58, 237, 0.08);
-  --error: #b91c1c;
-  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+/* Gateway Console design system.
+   Tokens first, then the handful of primitives every page shares
+   (card, table, pill, button, field, bar). Dark is the design's home --
+   it's an operations console -- but the light set is a real counterpart,
+   not an afterthought, so a light-mode machine doesn't get a washed-out
+   version of the dark one. */
 
-  font: 15px/1.5 var(--sans);
+:root {
   color-scheme: light dark;
+
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --subtle: #f7f6f9;
+  --border: #e5e4e7;
+  --border-strong: #d5d3d9;
+
+  --text-h: #08060d;
+  --text: #3f3d45;
+  --dim: #6b6975;
+
+  --accent: #7c3aed;
+  --accent-solid: #7c3aed;
+  --accent-ink: #ffffff;
+  --accent-bg: rgba(124, 58, 237, 0.08);
+
+  --ok: #15803d;
+  --ok-bg: rgba(21, 128, 61, 0.1);
+  --warn: #b45309;
+  --warn-bg: rgba(180, 83, 9, 0.1);
+  --err: #b91c1c;
+  --err-bg: rgba(185, 28, 28, 0.08);
+  --muted-bg: rgba(107, 105, 117, 0.1);
+
+  --sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+  --head: "Space Grotesk", Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+  --radius: 8px;
+
+  font: 400 15px/1.5 var(--sans);
   color: var(--text);
-  background: var(--bg);
+  background: var(--canvas);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #d1d0d6;
+    --canvas: #121118;
+    --surface: #18171f;
+    --subtle: #1b1a22;
+    --border: #302f39;
+    --border-strong: #3d3c48;
+
     --text-h: #f5f4f7;
-    --bg: #17161c;
-    --bg-alt: #1f1e26;
-    --border: #34333d;
+    --text: #d1d0d6;
+    --dim: #8f8d99;
+
     --accent: #a78bfa;
+    --accent-solid: #7c3aed;
+    --accent-ink: #ffffff;
     --accent-bg: rgba(167, 139, 250, 0.12);
-    --error: #f87171;
+
+    --ok: #4ade80;
+    --ok-bg: rgba(74, 222, 128, 0.1);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.1);
+    --err: #f87171;
+    --err-bg: rgba(248, 113, 113, 0.1);
+    --muted-bg: rgba(143, 141, 153, 0.12);
   }
 }
 
@@ -35,73 +75,281 @@
 
 body {
   margin: 0;
+  background: var(--canvas);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
-h2 {
+h2,
+h3 {
+  font-family: var(--head);
   color: var(--text-h);
   font-weight: 600;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 
-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 12px 0;
+h1 {
+  font-size: 26px;
 }
 
-th,
-td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
+h2 {
+  font-size: 18px;
 }
 
-th {
-  color: var(--text-h);
-  font-weight: 600;
+a {
+  color: var(--accent);
+}
+
+/* --- primitives ----------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
 }
 
 code {
   font-family: var(--mono);
-  background: var(--bg-alt);
-  padding: 2px 6px;
+  font-size: 13px;
+  background: var(--subtle);
   border-radius: 4px;
+  padding: 2px 6px;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.hint {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Status pill. One shape, five meanings -- violet never means "good",
+   green does. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.pill--ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.pill--warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.pill--err {
+  background: var(--err-bg);
+  color: var(--err);
+}
+
+.pill--accent {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+/* Buttons. At most one primary per view. */
+button {
+  font: 500 14px/1 var(--sans);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-h);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+button:hover:not(:disabled) {
+  background: var(--subtle);
+  border-color: var(--border-strong);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: #fff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  filter: brightness(1.12);
+}
+
+.btn-sm {
+  height: 28px;
+  padding: 0 10px;
   font-size: 13px;
 }
 
-button {
-  font: inherit;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text-h);
-  border-radius: 6px;
-  padding: 6px 12px;
-  cursor: pointer;
+.btn-danger {
+  color: var(--err);
 }
 
-button:hover {
-  background: var(--bg-alt);
+.btn-danger:hover:not(:disabled) {
+  background: var(--err-bg);
+  border-color: var(--err);
 }
 
-button.active {
-  background: var(--accent-bg);
-  border-color: var(--accent);
-  color: var(--accent);
+.btn-quiet {
+  border-color: transparent;
+  color: var(--dim);
 }
 
 input,
 select {
-  font: inherit;
+  font: 400 14px/1 var(--sans);
+  height: 34px;
+  padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px 8px;
-  background: var(--bg);
-  color: var(--text);
+  border-radius: var(--radius);
+  background: var(--canvas);
+  color: var(--text-h);
+}
+
+input::placeholder {
+  color: var(--dim);
+}
+
+input[type="checkbox"] {
+  height: auto;
+  accent-color: var(--accent-solid);
+}
+
+/* Tables carry the content, so they get the density budget. */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+thead th {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-align: left;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+tbody td {
+  font-size: 14px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  height: 44px;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+tbody tr:hover td {
+  background: var(--subtle);
+}
+
+th.num,
+td.num {
+  text-align: right;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+td.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+td.actions button + button {
+  margin-left: 6px;
+}
+
+/* Micro-bar: a value's magnitude, shown under the number itself. */
+.bar {
+  height: 3px;
+  width: 44px;
+  margin-left: auto;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--muted-bg);
+  overflow: hidden;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.bar--err > span {
+  background: var(--err);
+}
+
+.bar--warn > span {
+  background: var(--warn);
 }
 
 .error {
-  color: var(--error);
-  margin: 8px 0;
+  color: var(--err);
+  background: var(--err-bg);
+  border: 1px solid var(--err);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  font-size: 13px;
+  margin: 0 0 16px;
 }

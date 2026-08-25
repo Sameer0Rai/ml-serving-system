@@ -1,100 +1,490 @@
+/* App shell and the few page-specific compositions. Primitives live in
+   index.css; anything here is layout or a one-off. */
+
+/* --- sign in -------------------------------------------------------- */
+
 .login-screen {
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  padding: 24px;
 }
 
 .login-form {
+  width: 360px;
+  padding: 28px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 320px;
-  padding: 32px;
+  gap: 14px;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 
-.login-form h1 {
-  font-size: 20px;
-  margin-bottom: 8px;
+.login-form .brand {
+  margin-bottom: 2px;
 }
 
 .login-form label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 13px;
+  color: var(--dim);
 }
 
-.app {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 0 24px 48px;
+.login-form input {
+  width: 100%;
 }
 
-header {
+.login-form .error {
+  margin: 0;
+}
+
+.login-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dim);
+  margin: 4px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* --- top bar -------------------------------------------------------- */
+
+.topbar {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 20px 0;
+  gap: 28px;
+  height: 56px;
+  padding: 0 24px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 24px;
+  background: var(--surface);
 }
 
-header h1 {
-  font-size: 18px;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--head);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--text-h);
   white-space: nowrap;
 }
 
-nav {
-  display: flex;
-  gap: 8px;
-  flex: 1;
+.brand .mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--accent-solid);
+  flex: none;
 }
 
-.signout {
-  margin-left: auto;
+.topbar nav {
+  display: flex;
+  gap: 4px;
 }
+
+.topbar nav button {
+  height: 30px;
+  border-color: transparent;
+  color: var(--dim);
+  font-size: 13.5px;
+}
+
+.topbar nav button:hover {
+  background: var(--subtle);
+  border-color: transparent;
+}
+
+.topbar nav button.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.topbar .right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.health {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.health .dot {
+  width: 7px;
+  height: 7px;
+  background: var(--dim);
+}
+
+.health--ok .dot {
+  background: var(--ok);
+}
+
+.health--down {
+  color: var(--err);
+}
+
+.health--down .dot {
+  background: var(--err);
+}
+
+/* --- page frame ----------------------------------------------------- */
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 24px 72px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-head .titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.page-head h1 {
+  margin-bottom: 4px;
+}
+
+.page-head .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+section + section {
+  margin-top: 24px;
+}
+
+/* --- inline create form --------------------------------------------- */
 
 .inline-form {
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.inline-form .grow {
+  flex: 1;
+  min-width: 180px;
 }
 
 .inline-form label {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   font-size: 13px;
+  color: var(--dim);
 }
 
-.hint {
-  font-size: 13px;
-  opacity: 0.75;
-  margin-bottom: 8px;
+.form-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  padding: 12px 16px 0;
+}
+
+/* --- tenants: expanded key panel ------------------------------------ */
+
+tr.keys-row td {
+  padding: 0;
+  background: var(--subtle);
+}
+
+tr.keys-row:hover td {
+  background: var(--subtle);
 }
 
 .keys-panel {
-  padding: 12px;
-  background: var(--bg-alt);
-  border-radius: 8px;
+  border-left: 2px solid var(--accent);
+  padding: 16px 16px 12px 20px;
+}
+
+.keys-panel table {
+  margin: 4px 0 12px;
+}
+
+.keys-panel tbody td,
+.keys-panel thead th {
+  padding-left: 0;
+  height: 38px;
+}
+
+.keys-panel tbody tr:hover td {
+  background: transparent;
 }
 
 .reveal-once {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   background: var(--accent-bg);
   border: 1px solid var(--accent);
-  border-radius: 6px;
-  padding: 8px 12px;
-  margin-bottom: 8px;
-  font-size: 13px;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 12px;
 }
 
-td button {
-  margin-right: 6px;
+.reveal-once .body {
+  flex: 1;
+  min-width: 0;
+}
+
+.reveal-once .label {
+  font-size: 12px;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+
+.reveal-once .key {
+  font-family: var(--mono);
   font-size: 13px;
-  padding: 4px 8px;
+  color: var(--text-h);
+  word-break: break-all;
+}
+
+.panel-foot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.panel-foot p {
+  margin: 0;
+  flex: 1;
+}
+
+/* --- model versions: traffic split ---------------------------------- */
+
+.split-card {
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.split-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.split-head .family {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 4px;
+}
+
+.split-head .family-name {
+  font-family: var(--mono);
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.split-head .facts {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--dim);
+  line-height: 1.7;
+}
+
+.split-bar {
+  display: flex;
+  height: 28px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--muted-bg);
+}
+
+.split-bar .seg {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: #fff;
+  background: var(--accent-solid);
+  white-space: nowrap;
+  overflow: hidden;
+  border-right: 1px solid var(--canvas);
+}
+
+.split-bar .seg:last-child {
+  border-right: none;
+}
+
+.split-bar .seg--alt {
+  background: color-mix(in srgb, var(--accent-solid) 45%, var(--dim));
+}
+
+.split-bar .seg--empty {
+  background: transparent;
+  color: var(--dim);
+}
+
+.shadow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 5px 10px;
+  border: 1px dashed var(--warn);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.split-empty {
+  font-size: 13px;
+  color: var(--dim);
+}
+
+/* --- usage ---------------------------------------------------------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tile {
+  padding: 14px 16px;
+}
+
+.tile .label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 8px;
+}
+
+.tile .value {
+  font-family: var(--mono);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+  line-height: 1.1;
+  margin-bottom: 6px;
+}
+
+.tile .sub {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+.note strong {
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+/* --- states --------------------------------------------------------- */
+
+.skeleton {
+  padding: 4px 16px 12px;
+}
+
+.skeleton span {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--subtle);
+  margin: 14px 0;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton span:nth-child(2) {
+  width: 84%;
+}
+
+.skeleton span:nth-child(3) {
+  width: 62%;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton span {
+    animation: none;
+  }
+}
+
+.empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--dim);
+}
+
+.empty p {
+  margin: 0 0 12px;
+}
+
+@media (max-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .topbar {
+    gap: 16px;
+    padding: 0 16px;
+  }
+
+  .health {
+    display: none;
+  }
 }

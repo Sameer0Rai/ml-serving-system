@@ -1,11 +1,33 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
-import { api, ApiError, type Credentials } from "./api";
+import {
+  api,
+  ApiError,
+  gatewayLabel,
+  onReachabilityChange,
+  type Credentials,
+  type Reachability,
+} from "./api";
 import { TenantsPage } from "./pages/TenantsPage";
 import { ModelVersionsPage } from "./pages/ModelVersionsPage";
 import { UsagePage } from "./pages/UsagePage";
 
 type Tab = "tenants" | "models" | "usage";
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: "tenants", label: "Tenants & keys" },
+  { id: "models", label: "Model versions" },
+  { id: "usage", label: "Usage" },
+];
+
+function Brand() {
+  return (
+    <span className="brand">
+      <span className="mark" />
+      ML Serving Gateway
+    </span>
+  );
+}
 
 function LoginForm({ onLogin }: { onLogin: (c: Credentials) => void }) {
   const [username, setUsername] = useState("admin");
@@ -26,7 +48,7 @@ function LoginForm({ onLogin }: { onLogin: (c: Credentials) => void }) {
       if (err instanceof ApiError && err.status === 401) {
         setError("Invalid admin credentials.");
       } else {
-        setError(`Could not reach the gateway: ${String(err)}`);
+        setError(`Could not reach the gateway at ${gatewayLabel}.`);
       }
     } finally {
       setChecking(false);
@@ -36,7 +58,11 @@ function LoginForm({ onLogin }: { onLogin: (c: Credentials) => void }) {
   return (
     <div className="login-screen">
       <form className="login-form" onSubmit={onSubmit}>
-        <h1>ML Gateway Admin</h1>
+        <Brand />
+        <h1 style={{ fontSize: 20 }}>Admin console</h1>
+        <p className="hint" style={{ marginTop: -6 }}>
+          Tenants, API keys, model versions, and per-tenant usage.
+        </p>
         <label>
           Username
           <input value={username} onChange={(e) => setUsername(e.target.value)} />
@@ -47,14 +73,36 @@ function LoginForm({ onLogin }: { onLogin: (c: Credentials) => void }) {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoFocus
           />
         </label>
         {error && <p className="error">{error}</p>}
-        <button type="submit" disabled={checking}>
-          {checking ? "Checking..." : "Sign in"}
+        <button type="submit" className="btn-primary" disabled={checking}>
+          {checking ? "Checking…" : "Sign in"}
         </button>
+        <p className="login-note">
+          HTTP Basic against <code>{gatewayLabel}</code>/api/admin. Credentials stay in
+          memory for this tab only — nothing is written to storage.
+        </p>
       </form>
     </div>
+  );
+}
+
+function HealthChip() {
+  const [state, setState] = useState<Reachability>("unknown");
+  useEffect(() => onReachabilityChange(setState), []);
+
+  const text =
+    state === "up" ? "gateway up" : state === "unreachable" ? "unreachable" : "checking";
+  const cls =
+    state === "up" ? "health health--ok" : state === "unreachable" ? "health health--down" : "health";
+
+  return (
+    <span className={cls} title={`Admin API at ${gatewayLabel}`}>
+      <span className="dot" />
+      {text} · {gatewayLabel}
+    </span>
   );
 }
 
@@ -67,29 +115,32 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <header>
-        <h1>ML Gateway Admin</h1>
+    <>
+      <header className="topbar">
+        <Brand />
         <nav>
-          <button className={tab === "tenants" ? "active" : ""} onClick={() => setTab("tenants")}>
-            Tenants &amp; Keys
-          </button>
-          <button className={tab === "models" ? "active" : ""} onClick={() => setTab("models")}>
-            Model Versions
-          </button>
-          <button className={tab === "usage" ? "active" : ""} onClick={() => setTab("usage")}>
-            Usage
-          </button>
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              className={tab === t.id ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
         </nav>
-        <button className="signout" onClick={() => setCredentials(null)}>
-          Sign out
-        </button>
+        <div className="right">
+          <HealthChip />
+          <button className="btn-quiet btn-sm" onClick={() => setCredentials(null)}>
+            Sign out
+          </button>
+        </div>
       </header>
       <main>
         {tab === "tenants" && <TenantsPage credentials={credentials} />}
         {tab === "models" && <ModelVersionsPage credentials={credentials} />}
         {tab === "usage" && <UsagePage credentials={credentials} />}
       </main>
-    </div>
+    </>
   );
 }
