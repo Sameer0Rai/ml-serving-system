@@ -4,11 +4,17 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gateway.app.repository.ApiKeyRepository;
 import com.gateway.app.repository.TenantRepository;
+import io.r2dbc.spi.R2dbcException;
+import java.net.ConnectException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBufferFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -32,6 +38,8 @@ import reactor.core.publisher.Mono;
 @Component
 @Order(10)
 public class ApiKeyAuthFilter implements WebFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthFilter.class);
 
     private static final int PREFIX_LENGTH = 12;
     private static final String BEARER_PREFIX = "Bearer ";
@@ -97,7 +105,48 @@ public class ApiKeyAuthFilter implements WebFilter {
                             exchange.getAttributes()
                                     .put(AuthenticatedTenant.EXCHANGE_ATTRIBUTE, maybeAuthenticated.get());
                             return chain.filter(exchange);
+                        })
+                // An unreachable datastore is not an "internal server error":
+                // the request was well-formed and the service is running, it
+                // just cannot answer right now. Reporting 500 made a dependency
+                // outage indistinguishable from a bug -- every /v1 request,
+                // including one carrying a deliberately invalid key, returned an
+                // identical opaque 500 with nothing to act on. 503 plus a named
+                // dependency says which half of the system to go and look at.
+                //
+                // Guarded on isCommitted() because /v1/generate streams: once
+                // the SSE response has started, writing a status line would
+                // corrupt the stream, so a late failure is left to propagate to
+                // the default handler exactly as before. Non-dependency errors
+                // are rethrown untouched so a genuine bug still surfaces as 500.
+                .onErrorResume(
+                        error -> isDependencyFailure(error) && !exchange.getResponse().isCommitted(),
+                        error -> {
+                            log.error("API key lookup failed: datastore unreachable", error);
+                            return serviceUnavailable(
+                                    exchange,
+                                    "authentication datastore unavailable -- the gateway is running but cannot"
+                                            + " reach Postgres, so it cannot verify API keys");
                         });
+    }
+
+    /**
+     * Whether a failure is "a dependency is down" rather than "this code is wrong". Spring wraps
+     * both R2DBC and Redis failures in DataAccessException, but a raw driver or socket exception can
+     * escape before that wrapping happens, so the whole cause chain is inspected. Anything not
+     * recognised here is deliberately left to propagate as a 500 -- masking a NullPointerException
+     * as a dependency outage would hide a real bug behind a plausible-looking excuse.
+     */
+    static boolean isDependencyFailure(Throwable error) {
+        for (Throwable t = error; t != null && t != t.getCause(); t = t.getCause()) {
+            if (t instanceof DataAccessException
+                    || t instanceof R2dbcException
+                    || t instanceof ConnectException
+                    || t instanceof TimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Mono<AuthenticatedTenant> lookupAndCache(String prefix, String presentedHash) {
@@ -133,7 +182,15 @@ public class ApiKeyAuthFilter implements WebFilter {
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
-        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+        return writeError(exchange, HttpStatus.UNAUTHORIZED, message);
+    }
+
+    private Mono<Void> serviceUnavailable(ServerWebExchange exchange, String message) {
+        return writeError(exchange, HttpStatus.SERVICE_UNAVAILABLE, message);
+    }
+
+    private Mono<Void> writeError(ServerWebExchange exchange, HttpStatus status, String message) {
+        exchange.getResponse().setStatusCode(status);
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         byte[] body;
         try {

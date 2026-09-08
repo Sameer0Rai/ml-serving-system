@@ -23,7 +23,12 @@ const TABS: { id: Tab; label: string }[] = [
 function Brand() {
   return (
     <span className="brand">
-      <span className="mark" />
+      <span className="mark" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </span>
       ML Serving Gateway
     </span>
   );

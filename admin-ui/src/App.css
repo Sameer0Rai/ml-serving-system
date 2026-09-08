@@ -75,11 +75,26 @@
 }
 
 .brand .mark {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--accent-solid);
+  width: 18px;
+  height: 18px;
   flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+
+.brand .mark i {
+  display: block;
+  border-radius: 1px;
+  background: var(--accent-solid);
+}
+
+.brand .mark i:nth-child(2) {
+  background: var(--secondary);
+}
+
+.brand .mark i:nth-child(3) {
+  background: var(--border-strong);
 }
 
 .topbar nav {
@@ -335,7 +350,7 @@ tr.keys-row:hover td {
   padding: 0 10px;
   font-family: var(--mono);
   font-size: 12px;
-  color: #fff;
+  color: var(--accent-ink);
   background: var(--accent-solid);
   white-space: nowrap;
   overflow: hidden;
@@ -347,7 +362,7 @@ tr.keys-row:hover td {
 }
 
 .split-bar .seg--alt {
-  background: color-mix(in srgb, var(--accent-solid) 45%, var(--dim));
+  background: var(--secondary);
 }
 
 .split-bar .seg--empty {

@@ -13,10 +13,12 @@ import com.gateway.app.entity.ApiKey;
 import com.gateway.app.entity.Tenant;
 import com.gateway.app.repository.ApiKeyRepository;
 import com.gateway.app.repository.TenantRepository;
+import java.net.ConnectException;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -196,5 +198,69 @@ class ApiKeyAuthFilterTest {
         assertThat(chainCalled).isTrue();
         assertThat(exchange.getResponse().getStatusCode()).isNull(); // never touched by unauthorized()
         verify(apiKeyCache).putAsync(anyString(), any(ApiKeyCacheEntry.class));
+    }
+
+    /**
+     * When the Supabase project backing this deployment was deleted, every /v1 request -- including
+     * one carrying a deliberately invalid key, which should have been a 401 -- returned an identical
+     * opaque 500. A dependency being down is not an internal error, and reporting it as one made an
+     * infrastructure outage indistinguishable from a bug in the request path.
+     */
+    @Test
+    void datastoreOutageReportsServiceUnavailableRatherThanAnOpaqueInternalError() {
+        when(apiKeyCache.get(anyString())).thenReturn(Mono.empty());
+        when(apiKeyRepository.findByKeyPrefix(PREFIX))
+                .thenReturn(Flux.error(new DataAccessResourceFailureException("cannot connect to postgres")));
+
+        ServerWebExchange exchange =
+                MockServerWebExchange.from(
+                        MockServerHttpRequest.post("/v1/predict")
+                                .header("Authorization", "Bearer " + VALID_KEY)
+                                .build());
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        WebFilterChain chain = ex -> {
+            chainCalled.set(true);
+            return Mono.empty();
+        };
+
+        StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
+
+        assertThat(chainCalled).isFalse();
+        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    /**
+     * The other half of the contract: only recognised dependency failures become a 503. A genuine
+     * bug must still surface as an error rather than being laundered into a plausible-sounding
+     * "the database is down".
+     */
+    @Test
+    void aGenuineBugIsNotDisguisedAsADependencyOutage() {
+        when(apiKeyCache.get(anyString())).thenReturn(Mono.empty());
+        when(apiKeyRepository.findByKeyPrefix(PREFIX))
+                .thenReturn(Flux.error(new IllegalStateException("boom")));
+
+        ServerWebExchange exchange =
+                MockServerWebExchange.from(
+                        MockServerHttpRequest.post("/v1/predict")
+                                .header("Authorization", "Bearer " + VALID_KEY)
+                                .build());
+        WebFilterChain chain = ex -> Mono.empty();
+
+        StepVerifier.create(filter.filter(exchange, chain))
+                .verifyErrorSatisfies(
+                        error -> assertThat(error).isInstanceOf(IllegalStateException.class));
+
+        assertThat(exchange.getResponse().getStatusCode()).isNotEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+
+    @Test
+    void dependencyFailureIsDetectedThroughTheCauseChain() {
+        assertThat(
+                        ApiKeyAuthFilter.isDependencyFailure(
+                                new RuntimeException("wrapped", new ConnectException("connection refused"))))
+                .isTrue();
+        assertThat(ApiKeyAuthFilter.isDependencyFailure(new IllegalArgumentException("plain bug")))
+                .isFalse();
     }
 }

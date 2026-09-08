@@ -41,3 +41,9 @@ admin-ui/dist/
 
 # Private decisions log — not meant for repo history
 choices.md
+
+# Private resume/portfolio reference — not meant for repo history
+project_details.md
+
+# Private interview prep notes — not meant for repo history
+interview.md

@@ -8,28 +8,29 @@
 :root {
   color-scheme: light dark;
 
-  --canvas: #ffffff;
+  --canvas: #f8fafc;
   --surface: #ffffff;
-  --subtle: #f7f6f9;
-  --border: #e5e4e7;
-  --border-strong: #d5d3d9;
+  --subtle: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-  --text-h: #08060d;
-  --text: #3f3d45;
-  --dim: #6b6975;
+  --text-h: #0f172a;
+  --text: #334155;
+  --dim: #64748b;
 
-  --accent: #7c3aed;
-  --accent-solid: #7c3aed;
+  --accent: #2563eb;
+  --accent-solid: #2563eb;
   --accent-ink: #ffffff;
-  --accent-bg: rgba(124, 58, 237, 0.08);
+  --accent-bg: rgba(37, 99, 235, 0.08);
+  --secondary: #0891b2;
 
-  --ok: #15803d;
-  --ok-bg: rgba(21, 128, 61, 0.1);
-  --warn: #b45309;
-  --warn-bg: rgba(180, 83, 9, 0.1);
-  --err: #b91c1c;
-  --err-bg: rgba(185, 28, 28, 0.08);
-  --muted-bg: rgba(107, 105, 117, 0.1);
+  --ok: #16a34a;
+  --ok-bg: rgba(22, 163, 74, 0.1);
+  --warn: #d97706;
+  --warn-bg: rgba(217, 119, 6, 0.1);
+  --err: #dc2626;
+  --err-bg: rgba(220, 38, 38, 0.08);
+  --muted-bg: rgba(100, 116, 139, 0.1);
 
   --sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --head: "Space Grotesk", Inter, system-ui, sans-serif;
@@ -44,28 +45,29 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #121118;
-    --surface: #18171f;
-    --subtle: #1b1a22;
-    --border: #302f39;
-    --border-strong: #3d3c48;
+    --canvas: #0f1117;
+    --surface: #171a21;
+    --subtle: #1d222c;
+    --border: #2a303c;
+    --border-strong: #3a4150;
 
-    --text-h: #f5f4f7;
-    --text: #d1d0d6;
-    --dim: #8f8d99;
+    --text-h: #f1f5f9;
+    --text: #cbd5e1;
+    --dim: #94a3b8;
 
-    --accent: #a78bfa;
-    --accent-solid: #7c3aed;
+    --accent: #3b82f6;
+    --accent-solid: #3b82f6;
     --accent-ink: #ffffff;
-    --accent-bg: rgba(167, 139, 250, 0.12);
+    --accent-bg: rgba(59, 130, 246, 0.13);
+    --secondary: #06b6d4;
 
-    --ok: #4ade80;
-    --ok-bg: rgba(74, 222, 128, 0.1);
-    --warn: #fbbf24;
-    --warn-bg: rgba(251, 191, 36, 0.1);
-    --err: #f87171;
-    --err-bg: rgba(248, 113, 113, 0.1);
-    --muted-bg: rgba(143, 141, 153, 0.12);
+    --ok: #22c55e;
+    --ok-bg: rgba(34, 197, 94, 0.13);
+    --warn: #f59e0b;
+    --warn-bg: rgba(245, 158, 11, 0.13);
+    --err: #ef4444;
+    --err-bg: rgba(239, 68, 68, 0.13);
+    --muted-bg: rgba(148, 163, 184, 0.13);
   }
 }
 
@@ -133,7 +135,7 @@ code {
   margin: 0;
 }
 
-/* Status pill. One shape, five meanings -- violet never means "good",
+/* Status pill. One shape, five meanings -- blue never means "good",
    green does. */
 .pill {
   display: inline-flex;

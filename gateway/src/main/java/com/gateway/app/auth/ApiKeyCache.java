@@ -47,6 +47,19 @@ public class ApiKeyCache {
                                 log.warn("failed to deserialize cached API key entry for prefix {}", prefix, e);
                                 return Mono.empty();
                             }
+                        })
+                // The cache is an optimization, never the source of truth: a
+                // Redis outage must degrade to a miss and fall through to the
+                // Postgres lookup, not fail the request. Before this, an
+                // unreachable Redis took down every authenticated request even
+                // though the data needed to answer them was still in Postgres.
+                .onErrorResume(
+                        error -> {
+                            log.warn(
+                                    "API key cache read failed for prefix {}, falling through to the database",
+                                    prefix,
+                                    error);
+                            return Mono.empty();
                         });
     }
 

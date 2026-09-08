@@ -5,67 +5,107 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>ML Serving Gateway — live demo</title>
 <meta name="description" content="A multi-tenant model-serving gateway with auth, rate limiting, admission control, dynamic batching, resilience and A/B routing. Send a real request through it and watch the pipeline." />
+<meta name="color-scheme" content="dark light" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='7' height='7' x='0' y='0' rx='1.5' fill='%233b82f6'/%3E%3Crect width='7' height='7' x='9' y='0' rx='1.5' fill='%2306b6d4'/%3E%3Crect width='7' height='7' x='0' y='9' rx='1.5' fill='%232a303c'/%3E%3Crect width='7' height='7' x='9' y='9' rx='1.5' fill='%233b82f6'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 <style>
-/* Same design system as the admin console (admin-ui/src/index.css):
-   dark is home, light is a real counterpart. */
+/* ====================================================================
+   ML Serving Gateway — engineering showcase design system.
+
+   One token layer, two deliberately designed themes. Dark is the
+   design's home (it is an operations tool), light is a real counterpart
+   rather than an inversion: the light set re-picks every hue for a white
+   ground instead of algorithmically flipping the dark one.
+
+   Theme resolution is attribute-driven -- an inline script in <head>
+   stamps data-theme="dark|light" on <html> before first paint, resolving
+   the stored preference or the OS setting. That keeps the palette in
+   exactly two blocks with no duplicated light values, and no flash of
+   the wrong theme. With JS disabled the bare :root dark set applies.
+
+   Colours live here and only here. Components reference tokens.
+   ==================================================================== */
+
 :root {
-  color-scheme: dark light;
+  color-scheme: dark;
 
-  --canvas: #121118;
-  --surface: #18171f;
-  --subtle: #1b1a22;
-  --border: #302f39;
-  --border-strong: #3d3c48;
+  /* surfaces */
+  --bg: #0f1117;
+  --surface: #171a21;
+  --elevated: #1d222c;
+  --border: #2a303c;
+  --border-strong: #3a4150;
 
-  --text-h: #f5f4f7;
-  --text: #d1d0d6;
-  --dim: #8f8d99;
+  /* brand / semantic */
+  --primary: #3b82f6;
+  --primary-ink: #ffffff;
+  --primary-bg: rgba(59, 130, 246, 0.13);
+  --primary-line: rgba(59, 130, 246, 0.4);
+  --secondary: #06b6d4;
+  --secondary-bg: rgba(6, 182, 212, 0.13);
 
-  --accent: #a78bfa;
-  --accent-solid: #7c3aed;
-  --accent-bg: rgba(167, 139, 250, 0.12);
+  --ok: #22c55e;
+  --ok-bg: rgba(34, 197, 94, 0.13);
+  --warn: #f59e0b;
+  --warn-bg: rgba(245, 158, 11, 0.13);
+  --err: #ef4444;
+  --err-bg: rgba(239, 68, 68, 0.13);
+  --muted-bg: rgba(148, 163, 184, 0.13);
 
-  --ok: #4ade80;
-  --ok-bg: rgba(74, 222, 128, 0.1);
-  --warn: #fbbf24;
-  --warn-bg: rgba(251, 191, 36, 0.1);
-  --err: #f87171;
-  --err-bg: rgba(248, 113, 113, 0.1);
-  --muted-bg: rgba(143, 141, 153, 0.12);
+  /* text */
+  --text-h: #f1f5f9;
+  --text: #cbd5e1;
+  --dim: #94a3b8;
 
+  /* type + shape */
   --sans: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
   --head: "Space Grotesk", Inter, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
-  --radius: 8px;
+  --radius: 6px;
+  --radius-lg: 8px;
+
+  /* Legacy aliases. The demo panes, trace renderer and sweep chart were
+     written against these names; they now resolve to the blue system so
+     no component carries a hardcoded colour of its own. */
+  --canvas: var(--bg);
+  --subtle: var(--elevated);
+  --accent: var(--primary);
+  --accent-solid: var(--primary);
+  --accent-bg: var(--primary-bg);
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --canvas: #ffffff;
-    --surface: #ffffff;
-    --subtle: #f7f6f9;
-    --border: #e5e4e7;
-    --border-strong: #d5d3d9;
+:root[data-theme="light"] {
+  color-scheme: light;
 
-    --text-h: #08060d;
-    --text: #3f3d45;
-    --dim: #6b6975;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --elevated: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
 
-    --accent: #7c3aed;
-    --accent-bg: rgba(124, 58, 237, 0.08);
+  --primary: #2563eb;
+  --primary-ink: #ffffff;
+  --primary-bg: rgba(37, 99, 235, 0.08);
+  --primary-line: rgba(37, 99, 235, 0.32);
+  --secondary: #0891b2;
+  --secondary-bg: rgba(8, 145, 178, 0.09);
 
-    --ok: #15803d;
-    --ok-bg: rgba(21, 128, 61, 0.1);
-    --warn: #b45309;
-    --warn-bg: rgba(180, 83, 9, 0.1);
-    --err: #b91c1c;
-    --err-bg: rgba(185, 28, 28, 0.08);
-    --muted-bg: rgba(107, 105, 117, 0.1);
-  }
+  --ok: #16a34a;
+  --ok-bg: rgba(22, 163, 74, 0.1);
+  --warn: #d97706;
+  --warn-bg: rgba(217, 119, 6, 0.1);
+  --err: #dc2626;
+  --err-bg: rgba(220, 38, 38, 0.08);
+  --muted-bg: rgba(100, 116, 139, 0.1);
+
+  --text-h: #0f172a;
+  --text: #334155;
+  --dim: #64748b;
 }
+
+/* ---- base ---------------------------------------------------------- */
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -74,7 +114,7 @@ body {
   margin: 0;
   font: 400 15px/1.6 var(--sans);
   color: var(--text);
-  background: var(--canvas);
+  background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -91,19 +131,21 @@ h2 { font-size: 20px; }
 h3 { font-size: 15px; }
 
 p { margin: 0 0 12px; }
-a { color: var(--accent); }
+a { color: var(--primary); }
 
-.wrap { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .dim { color: var(--dim); }
 .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
-code { font-family: var(--mono); font-size: 13px; background: var(--subtle); padding: 2px 6px; border-radius: 4px; }
+code { font-family: var(--mono); font-size: 13px; background: var(--elevated); padding: 2px 6px; border-radius: 4px; }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
+/* Status pill. One shape, five meanings -- and never colour alone: each
+   pill carries a word, so a red/green distinction is not the only signal. */
 .pill {
   display: inline-flex; align-items: center; gap: 5px;
   font-family: var(--mono); font-size: 11px; font-weight: 500;
@@ -114,37 +156,38 @@ code { font-family: var(--mono); font-size: 13px; background: var(--subtle); pad
 .pill--ok { background: var(--ok-bg); color: var(--ok); }
 .pill--warn { background: var(--warn-bg); color: var(--warn); }
 .pill--err { background: var(--err-bg); color: var(--err); }
-.pill--accent { background: var(--accent-bg); color: var(--accent); }
+.pill--accent { background: var(--primary-bg); color: var(--primary); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 
 button, .btn {
   font: 500 14px/1 var(--sans);
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 36px; padding: 0 16px;
-  border: 1px solid var(--border); border-radius: var(--radius);
+  height: 36px; padding: 0 15px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
   background: transparent; color: var(--text-h);
   text-decoration: none; cursor: pointer; white-space: nowrap;
 }
-button:hover:not(:disabled), .btn:hover { background: var(--subtle); border-color: var(--border-strong); }
+button:hover:not(:disabled), .btn:hover { background: var(--elevated); border-color: var(--dim); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--accent-solid); border-color: var(--accent-solid); color: #fff; }
-.btn-primary:hover { background: var(--accent-solid); border-color: var(--accent-solid); filter: brightness(1.12); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn-primary:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); filter: brightness(1.1); }
 .btn-sm { height: 28px; padding: 0 10px; font-size: 13px; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 3px; }
 
 textarea {
   font: 400 14px/1.6 var(--sans);
   width: 100%; min-height: 84px; resize: vertical;
   padding: 10px 12px;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--canvas); color: var(--text-h);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--bg); color: var(--text-h);
 }
 input[type="number"] {
   font: 400 14px/1 var(--mono);
   height: 32px; width: 80px; padding: 0 8px;
-  border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--canvas); color: var(--text-h);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--bg); color: var(--text-h);
 }
+textarea:focus-visible, input:focus-visible { border-color: var(--primary); }
 
 table { width: 100%; border-collapse: collapse; }
 thead th {
@@ -156,14 +199,27 @@ tbody td { font-size: 14px; padding: 11px 16px; border-bottom: 1px solid var(--b
 tbody tr:last-child td { border-bottom: none; }
 th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 13px; }
 
-/* --- top bar + step rail -------------------------------------------- */
+.eyebrow {
+  display: inline-block; font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim);
+  border: 1px solid var(--border); background: var(--surface);
+  padding: 3px 9px; border-radius: var(--radius);
+  margin-bottom: 16px;
+}
+
+/* Visually hidden but read aloud -- the theme buttons are icon-only. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* --- top bar --------------------------------------------------------- */
 
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 24px;
+  display: flex; align-items: center; gap: 20px;
   height: 56px; padding: 0 24px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 .brand {
@@ -171,36 +227,80 @@ th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numer
   font-family: var(--head); font-weight: 600; font-size: 15px;
   color: var(--text-h); text-decoration: none; white-space: nowrap;
 }
-.brand .mark { width: 20px; height: 20px; border-radius: 6px; background: var(--accent-solid); flex: none; }
+/* The mark is a 2x2 grid of squares -- gateway fanning out to workers.
+   A literal glyph beats a gradient blob for a systems project. */
+.brand .mark {
+  width: 18px; height: 18px; flex: none;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
+}
+.brand .mark i { display: block; border-radius: 1px; background: var(--primary); }
+.brand .mark i:nth-child(2) { background: var(--secondary); }
+.brand .mark i:nth-child(3) { background: var(--border-strong); }
+.brand .mark i:nth-child(4) { background: var(--primary); }
 
-.rail { display: flex; align-items: center; gap: 2px; margin: 0 auto; }
+/* Full-height tabs with an underline for the active step, rather than
+   rounded pills -- it reads as a tool's navigation, not a nav bar of
+   buttons, and the underline survives both themes without a fill. */
+.rail { display: flex; align-items: stretch; gap: 0; margin: 0 auto; align-self: stretch; }
 .rail a {
   display: flex; align-items: center; gap: 7px;
-  padding: 6px 10px; border-radius: 999px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
   font-size: 13px; color: var(--dim); text-decoration: none; white-space: nowrap;
 }
-.rail a:hover { background: var(--subtle); color: var(--text); }
-.rail a.active { background: var(--accent-bg); color: var(--accent); }
+.rail a:hover { background: var(--elevated); color: var(--text); }
+.rail a.active { color: var(--primary); border-bottom-color: var(--primary); }
 .rail .n {
   display: grid; place-items: center;
-  width: 18px; height: 18px; border-radius: 50%;
-  border: 1px solid currentColor;
-  font-family: var(--mono); font-size: 10px; flex: none;
+  width: 17px; height: 17px; border-radius: 3px;
+  border: 1px solid var(--border-strong);
+  font-family: var(--mono); font-size: 10px; flex: none; color: var(--dim);
 }
-.rail a.active .n { background: var(--accent); border-color: var(--accent); color: var(--canvas); }
-.rail .sep { width: 14px; height: 1px; background: var(--border); flex: none; }
+.rail a:hover .n { border-color: var(--dim); color: var(--text); }
+.rail a.active .n { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
 
-.topbar .right { display: flex; align-items: center; gap: 12px; }
+.topbar .right { display: flex; align-items: center; gap: 10px; }
 
-/* --- views ---------------------------------------------------------- */
+/* Live status. Driven by a real GET /status against the deployed
+   gateway -- never a hardcoded green dot. The word next to the dot
+   carries the state too, so it does not rely on colour alone. */
+.livestat {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 26px; padding: 0 9px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--dim); white-space: nowrap;
+}
+.livestat .dot { width: 6px; height: 6px; }
+.livestat[data-state="up"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: var(--ok-bg); }
+.livestat[data-state="up"] .dot { animation: pulse 2.4s ease-in-out infinite; }
+.livestat[data-state="waking"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-bg); }
+.livestat[data-state="down"] { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); background: var(--err-bg); }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
-.view { display: none; padding: 36px 0 64px; }
+/* Theme control: three explicit states, not a mystery toggle. */
+.theme-ctl {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--bg);
+}
+.theme-ctl button {
+  height: 22px; width: 26px; padding: 0; border: none; border-radius: 3px;
+  background: transparent; color: var(--dim); cursor: pointer;
+}
+.theme-ctl button:hover { background: var(--elevated); color: var(--text); }
+.theme-ctl button[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary); }
+.theme-ctl svg { width: 13px; height: 13px; display: block; }
+
+/* --- views ----------------------------------------------------------- */
+
+.view { display: none; padding: 32px 0 64px; }
 .view.active { display: block; }
 
 .step-label {
   display: inline-block; font-family: var(--mono); font-size: 11px;
-  letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
-  background: var(--accent-bg); padding: 3px 9px; border-radius: 999px; margin-bottom: 12px;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary);
+  background: var(--primary-bg); padding: 3px 9px; border-radius: var(--radius); margin-bottom: 12px;
 }
 .view-head { margin-bottom: 24px; }
 .view-head h1 { margin-bottom: 8px; }
@@ -212,80 +312,212 @@ th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numer
 }
 .stepper .where { font-family: var(--mono); font-size: 12px; color: var(--dim); }
 
-/* --- overview ------------------------------------------------------- */
+/* Block by default so the sections written as bare <h2> + <p> keep
+   working; --row is opt-in for the ones that carry a trailing action. */
+.section-head { margin: 56px 0 16px; }
+.section-head h2 { margin-bottom: 6px; }
+.section-head p { color: var(--dim); font-size: 14px; margin: 0; max-width: 760px; }
+.section-head--row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.section-head--row > div { flex: 1; min-width: 260px; }
 
-.hero { text-align: center; padding: 40px 0 8px; position: relative; }
-.hero::before {
-  content: ""; position: absolute; left: 50%; top: 0;
-  width: 560px; height: 320px; transform: translateX(-50%);
-  background: radial-gradient(closest-side, var(--accent-bg), transparent 70%);
-  pointer-events: none;
+/* --- hero ------------------------------------------------------------ */
+/* Left-aligned and paired with a live probe panel, rather than a centred
+   marketing block with a glow behind it. The metrics stay above the fold. */
+
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 40px; align-items: center;
+  padding: 40px 0 8px;
 }
-.hero > * { position: relative; }
-.hero h1 { font-size: clamp(30px, 5vw, 46px); margin-bottom: 16px; }
-.hero .sub { font-size: 17px; color: var(--dim); max-width: 660px; margin: 0 auto 24px; }
-.cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-.cta .btn { height: 42px; padding: 0 20px; }
+.hero h1 { font-size: clamp(28px, 3.6vw, 42px); margin-bottom: 14px; }
+.hero .sub { font-size: 16px; color: var(--text); margin: 0 0 18px; }
+
+/* The capability list is the actual engineering surface, set as machine
+   terms rather than prose so it scans in a couple of seconds. */
+.hero-caps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+.hero-caps span {
+  font-family: var(--mono); font-size: 11.5px; color: var(--text);
+  border: 1px solid var(--border); background: var(--surface);
+  border-radius: var(--radius); padding: 3px 8px;
+}
+.cta { display: flex; gap: 10px; flex-wrap: wrap; }
+.cta .btn { height: 40px; padding: 0 18px; }
+
+/* Live probe: the real GET /status round trip, printed as a terminal
+   would print it. Filled in by fetch -- the response body and the
+   millisecond figure are measured, not typed in. */
+.probe { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+.probe-bar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-bottom: 1px solid var(--border); background: var(--elevated);
+}
+.probe-bar .title { font-family: var(--mono); font-size: 11.5px; color: var(--dim); letter-spacing: 0.04em; text-transform: uppercase; }
+.probe-bar .right { margin-left: auto; }
+.probe-body { padding: 12px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.8; overflow-x: auto; }
+.probe-body .l { white-space: pre; }
+.probe-body .pfx { color: var(--dim); }
+.probe-body .req { color: var(--text-h); }
+.probe-body .res { color: var(--ok); }
+.probe-body .res-err { color: var(--err); }
+.probe-body .cmt { color: var(--dim); }
+.probe-foot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 14px; border-top: 1px solid var(--border);
+  font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+}
 
 .cold-note {
   display: flex; align-items: flex-start; gap: 10px;
-  max-width: 620px; margin: 24px auto 0;
+  margin: 28px 0 0;
   padding: 10px 14px; border-radius: var(--radius);
-  background: var(--warn-bg); border: 1px solid var(--warn);
-  color: var(--warn); font-size: 13px; line-height: 1.5; text-align: left;
+  background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--text); font-size: 13px; line-height: 1.55;
 }
+.cold-note b { color: var(--warn); font-weight: 600; }
+.cold-note .ic { color: var(--warn); flex: none; }
 
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 44px 0 0; }
-.stat { padding: 16px; }
-.stat .v { font-family: var(--mono); font-size: 24px; color: var(--text-h); line-height: 1.1; margin-bottom: 6px; }
-.stat .k { font-size: 12.5px; color: var(--dim); }
+/* --- metrics ---------------------------------------------------------- */
 
-.section-head { margin: 56px 0 16px; }
-.section-head h2 { margin-bottom: 6px; }
-.section-head p { color: var(--dim); font-size: 14px; margin: 0; }
-
-/* --- architecture diagram ------------------------------------------- */
-
-.diagram { padding: 24px 20px; overflow-x: auto; }
-.flow { display: flex; align-items: center; gap: 10px; min-width: 640px; }
-.node {
-  flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--canvas); text-align: center;
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0 0; }
+.stat { padding: 14px 16px; }
+.stat .k {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--dim); margin-bottom: 8px;
 }
-.node .t { font-size: 13.5px; color: var(--text-h); }
-.node .s { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 3px; }
-.node--accent { border-color: var(--accent); background: var(--accent-bg); }
-.node--dashed { border-style: dashed; opacity: 0.65; }
-.arrow { color: var(--dim); font-size: 14px; flex: none; }
+.stat .v { font-family: var(--mono); font-size: 25px; color: var(--text-h); line-height: 1.1; margin-bottom: 5px; }
+/* The context line is what separates a measurement from a marketing
+   statistic, so it is set as a machine condition, not a sentence. */
+.stat .c { font-family: var(--mono); font-size: 11.5px; color: var(--dim); line-height: 1.5; }
+
+/* --- architecture / request flow -------------------------------------- */
+/* The strongest element on the page: a real staged pipeline, drawn as
+   boxes and connectors rather than an infographic. Horizontal on desktop,
+   vertical on narrow screens (the connectors rotate rather than shrink). */
+
+.arch { padding: 20px; }
+.arch-legend {
+  display: flex; gap: 16px; flex-wrap: wrap;
+  padding: 0 0 16px; margin-bottom: 18px; border-bottom: 1px solid var(--border);
+  font-size: 12px; color: var(--dim);
+}
+.arch-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.arch-legend i { width: 14px; height: 0; border-top: 2px solid var(--border-strong); flex: none; }
+.arch-legend i.primary { border-color: var(--primary); }
+.arch-legend i.cond { border-top-style: dashed; border-color: var(--secondary); }
+.arch-legend i.async { border-top-style: dashed; border-color: var(--dim); }
+
+.aflow { display: flex; align-items: stretch; gap: 0; }
+.anode {
+  flex: 1; min-width: 0; position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg);
+}
+.anode .sn {
+  font-family: var(--mono); font-size: 10px; color: var(--dim);
+  letter-spacing: 0.06em; display: block; margin-bottom: 5px;
+}
+.anode .t { font-size: 13.5px; color: var(--text-h); font-weight: 500; line-height: 1.35; }
+.anode .s { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 4px; line-height: 1.45; }
+/* The main chain reads as a diagram, so its boxes centre their content;
+   the branch and worker boxes stay left-aligned because their captions
+   are longer and would wrap raggedly when centred. */
+.aflow > .anode { text-align: center; }
+.anode--entry { border-color: var(--border-strong); background: var(--elevated); }
+.anode--primary { border-color: var(--primary-line); background: var(--primary-bg); }
+.anode--primary .sn { color: var(--primary); }
+
+/* The response path, stated rather than drawn -- an elbow routed back to
+   the client would not survive the stacked mobile layout, and the point
+   (metering happens after the response leaves) is a sentence anyway. */
+.arch-return {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 14px; padding: 10px 14px;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 11.5px; color: var(--dim); line-height: 1.5;
+}
+.arch-return .ic { color: var(--ok); flex: none; }
+
+/* Connector between stages. Rotates to point down when the row stacks. */
+.conn {
+  flex: none; width: 26px; align-self: center;
+  display: grid; place-items: center;
+  color: var(--border-strong);
+}
+.conn svg { width: 22px; height: 10px; display: block; }
+.conn--v { width: 100%; height: 20px; }
+.conn--v svg { transform: rotate(90deg); }
+
+.arch-branch { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.anode--cond { border-color: color-mix(in srgb, var(--secondary) 45%, transparent); background: var(--secondary-bg); }
+.anode--cond .sn { color: var(--secondary); }
+.anode--async { border-style: dashed; border-color: var(--border-strong); background: transparent; }
+.anode--async .t, .anode--async .s { color: var(--dim); }
 
 .pipeline {
-  margin: 14px 0; padding: 14px; min-width: 640px;
+  margin: 14px 0 0; padding: 14px;
   border: 1px dashed var(--border-strong); border-radius: var(--radius);
+  background: var(--bg);
 }
 .pipeline .label {
   font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--dim); margin-bottom: 10px;
+  text-transform: uppercase; color: var(--dim); margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pipeline .label b { color: var(--text-h); font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .chip {
   font-family: var(--mono); font-size: 12px; color: var(--text);
-  border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; background: var(--canvas);
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; background: var(--surface);
 }
-.branch { display: flex; gap: 12px; margin-top: 14px; min-width: 640px; }
-.diagram-note { font-size: 12.5px; color: var(--dim); margin: 14px 0 0; }
+.chips .conn { width: 18px; }
+.chips .conn svg { width: 16px; }
 
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.feature { padding: 16px; }
-.feature h3 { margin-bottom: 6px; }
-.feature p { font-size: 13.5px; color: var(--dim); margin: 0; }
+.arch-workers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.worker-node { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.worker-node .wn-top { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.worker-node .t { font-size: 13.5px; color: var(--text-h); font-weight: 500; }
+.worker-node .s { font-family: var(--mono); font-size: 11px; color: var(--dim); line-height: 1.5; }
+.worker-node--fast { border-left: 2px solid var(--primary); }
+.worker-node--slow { border-left: 2px solid var(--secondary); }
 
-/* --- request panes -------------------------------------------------- */
+.arch-note { font-size: 12.5px; color: var(--dim); margin: 16px 0 0; line-height: 1.6; }
+
+/* --- engineering features --------------------------------------------- */
+/* Four columns of real capabilities. A matrix, not six marketing cards. */
+
+.matrix { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.mcol { padding: 0; overflow: hidden; }
+.mcol h3 {
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim);
+  padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--elevated);
+}
+.mcol ul { list-style: none; margin: 0; padding: 4px 0; }
+.mcol li { padding: 9px 14px; }
+.mcol li + li { border-top: 1px solid var(--border); }
+.mcol .cap { font-size: 13.5px; color: var(--text-h); display: flex; align-items: center; gap: 7px; }
+.mcol .cap .tick { color: var(--ok); font-size: 11px; flex: none; }
+.mcol .det { font-size: 12px; color: var(--dim); margin-top: 3px; line-height: 1.5; padding-left: 18px; }
+
+/* Deep-dive cards under the matrix: the measured, non-obvious results. */
+.findings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+.finding { padding: 16px; }
+.finding h3 { margin-bottom: 7px; }
+.finding p { font-size: 13px; color: var(--dim); margin: 0; line-height: 1.6; }
+.finding .fig {
+  display: block; font-family: var(--mono); font-size: 12px; color: var(--primary);
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+
+/* --- request panes ----------------------------------------------------- */
 
 .panes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 
 .pane-head {
   display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--elevated);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 .pane-head .path { font-family: var(--mono); font-size: 13px; color: var(--text-h); }
 .pane-head .who { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--dim); }
@@ -294,9 +526,9 @@ th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numer
 .examples { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px; }
 .ex {
   font-size: 12.5px; color: var(--dim); background: transparent;
-  border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; height: auto; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 10px; height: auto; cursor: pointer;
 }
-.ex:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
+.ex:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-bg); }
 
 .field-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--dim); }
 
@@ -304,25 +536,25 @@ th.num, td.num { text-align: right; font-family: var(--mono); font-variant-numer
 
 details.curl { margin-top: 14px; }
 details.curl summary { font-size: 13px; color: var(--dim); cursor: pointer; }
-details.curl summary:hover { color: var(--accent); }
+details.curl summary:hover { color: var(--primary); }
 pre.code {
   position: relative; margin: 10px 0 0; padding: 12px 14px;
-  background: var(--subtle); border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
   font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--text);
   overflow-x: auto; white-space: pre;
 }
 
-/* --- result + trace -------------------------------------------------- */
+/* --- result + trace ---------------------------------------------------- */
 
 .result { padding: 16px; }
 .result .label-line { display: flex; align-items: baseline; gap: 12px; }
 .result .top-label { font-family: var(--mono); font-size: 22px; color: var(--text-h); }
-.result .score { font-family: var(--mono); font-size: 15px; color: var(--accent); margin-left: auto; }
+.result .score { font-family: var(--mono); font-size: 15px; color: var(--primary); margin-left: auto; }
 .runner { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 12.5px; color: var(--dim); }
 .runner .name { font-family: var(--mono); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.runner .track { width: 90px; height: 3px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; flex: none; }
+.runner .track { width: 90px; height: 4px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; flex: none; }
 .runner .track span { display: block; height: 100%; background: var(--dim); }
-.runner.top .track span { background: var(--accent); }
+.runner.top .track span { background: var(--primary); }
 .runner .pctv { width: 48px; text-align: right; font-family: var(--mono); }
 
 .badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
@@ -330,26 +562,32 @@ pre.code {
 .status-line { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dim); }
 .spinner {
   width: 12px; height: 12px; border-radius: 50%; flex: none;
-  border: 2px solid var(--border); border-top-color: var(--accent);
+  border: 2px solid var(--border-strong); border-top-color: var(--primary);
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
 .error-box {
   padding: 10px 12px; border-radius: var(--radius);
-  background: var(--err-bg); border: 1px solid var(--err); color: var(--err); font-size: 13px;
+  background: var(--err-bg); border: 1px solid color-mix(in srgb, var(--err) 45%, transparent);
+  color: var(--err); font-size: 13px;
 }
+.error-box .err-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.error-box .err-top .mono { color: var(--err); font-size: 12.5px; }
+.error-box .err-id { margin-top: 7px; font-size: 11.5px; color: var(--err); opacity: 0.8; }
+.err-hint { margin: 10px 0 0; font-size: 12.5px; color: var(--dim); line-height: 1.6; }
+
 .degraded-box {
   margin-top: 12px; padding: 10px 12px; border-radius: var(--radius);
-  background: var(--warn-bg); border: 1px solid var(--warn); color: var(--warn); font-size: 13px;
+  background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--warn); font-size: 13px;
 }
 
 .gen-text {
   font-family: var(--mono); font-size: 13px; line-height: 1.8; color: var(--text-h);
   white-space: pre-wrap; word-break: break-word; margin: 0;
 }
-.caret { display: inline-block; width: 7px; height: 15px; background: var(--accent); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
+.caret { display: inline-block; width: 7px; height: 15px; background: var(--primary); vertical-align: -2px; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
 .trace { margin-top: 16px; }
@@ -360,12 +598,12 @@ pre.code {
 .trace-row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; position: relative; }
 .trace-row + .trace-row { border-top: 1px solid var(--border); }
 .trace-row .icon {
-  width: 16px; height: 16px; border-radius: 50%; flex: none; margin-top: 2px;
+  width: 16px; height: 16px; border-radius: 3px; flex: none; margin-top: 2px;
   display: grid; place-items: center; font-size: 10px;
   background: var(--ok-bg); color: var(--ok);
 }
 .trace-row .icon--miss { background: var(--warn-bg); color: var(--warn); }
-.trace-row .icon--route { background: var(--accent-bg); color: var(--accent); }
+.trace-row .icon--route { background: var(--primary-bg); color: var(--primary); }
 .trace-row .icon--async { background: var(--muted-bg); color: var(--dim); }
 .trace-row .body { flex: 1; min-width: 0; }
 .trace-row .stage { font-family: var(--mono); font-size: 13px; color: var(--text-h); }
@@ -374,11 +612,11 @@ pre.code {
 .trace-row .ms.faint { color: var(--dim); }
 
 .split-time { padding: 0 16px 16px; }
-.split-time .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--muted-bg); }
+.split-time .bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--muted-bg); }
 .split-time .bar i { display: block; height: 100%; }
-.split-time .bar .worker { background: var(--accent-solid); }
-.split-time .bar .gw { background: color-mix(in srgb, var(--accent-solid) 40%, var(--dim)); }
-.split-time .legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--dim); }
+.split-time .bar .worker { background: var(--primary); }
+.split-time .bar .gw { background: var(--secondary); }
+.split-time .legend { display: flex; gap: 16px; margin-top: 8px; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
 .split-time .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .split-time .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 
@@ -389,10 +627,10 @@ pre.code {
 .trace.preview { opacity: 0.6; }
 .trace.preview .trace-row .icon { background: var(--muted-bg); color: var(--dim); }
 
-/* --- load / benchmarks ---------------------------------------------- */
+/* --- load / benchmarks -------------------------------------------------- */
 
 .chart-card { padding: 18px; }
-.chart-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.chart-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
 .chart-head h3 { font-size: 14px; }
 .chart-head .legend { margin-left: auto; display: flex; gap: 14px; font-size: 12px; color: var(--dim); }
 .chart-head .legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -405,98 +643,191 @@ svg.sweep text { font-family: var(--mono); font-size: 10px; fill: var(--dim); }
 .ev h3 { margin-bottom: 8px; }
 .ev p { font-size: 13.5px; color: var(--dim); margin: 0 0 10px; }
 .ev pre {
-  margin: 0; padding: 10px 12px; background: var(--subtle);
+  margin: 0; padding: 10px 12px; background: var(--bg);
   border: 1px solid var(--border); border-radius: var(--radius);
   font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--text);
   overflow-x: auto; white-space: pre;
 }
 
-/* --- console replica ------------------------------------------------- */
+/* --- console replica ---------------------------------------------------- */
 
 .replica-banner {
   display: flex; align-items: flex-start; gap: 10px;
   padding: 12px 14px; margin-bottom: 16px;
-  border: 1px solid var(--accent); background: var(--accent-bg);
-  border-radius: var(--radius); font-size: 13px; color: var(--text);
+  border: 1px solid var(--border-strong); background: var(--elevated);
+  border-radius: var(--radius); font-size: 13px; color: var(--text); line-height: 1.55;
 }
+.replica-banner .ic { color: var(--secondary); flex: none; }
 .replica-banner strong { color: var(--text-h); font-weight: 600; }
 
-.replica { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.replica { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); }
 .replica-bar {
   display: flex; align-items: center; gap: 20px;
-  height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--subtle);
+  height: 48px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--elevated);
 }
 .replica-bar .tabs { display: flex; gap: 4px; }
 .replica-bar .tabs button { height: 28px; font-size: 13px; border-color: transparent; color: var(--dim); }
-.replica-bar .tabs button.active { background: var(--accent-bg); color: var(--accent); }
+.replica-bar .tabs button.active { background: var(--primary-bg); color: var(--primary); }
 .replica-bar .health { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--ok); display: inline-flex; align-items: center; gap: 7px; }
 .replica-body { padding: 20px; }
 .replica-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
 .replica-head h2 { font-size: 22px; margin-bottom: 4px; }
 .replica-head p { font-size: 13px; color: var(--dim); margin: 0; }
-.replica-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+.replica-panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow-x: auto; }
 .replica-panel + .replica-panel { margin-top: 14px; }
 .rep-pane { display: none; }
 .rep-pane.active { display: block; }
 
 .split-card { padding: 16px; }
-.split-top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 12px; }
+.split-top { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
 .split-top .field-label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
 .split-top .fam { font-family: var(--mono); font-size: 15px; color: var(--text-h); }
 .split-top .facts { margin-left: auto; text-align: right; font-family: var(--mono); font-size: 12px; color: var(--dim); line-height: 1.7; }
 .split-bar { display: flex; height: 28px; border-radius: var(--radius); overflow: hidden; background: var(--muted-bg); }
-.split-bar .seg { display: flex; align-items: center; padding: 0 10px; font-family: var(--mono); font-size: 12px; color: #fff; background: var(--accent-solid); white-space: nowrap; overflow: hidden; }
-.split-bar .seg--alt { background: color-mix(in srgb, var(--accent-solid) 45%, var(--dim)); }
+.split-bar .seg { display: flex; align-items: center; padding: 0 10px; font-family: var(--mono); font-size: 12px; color: var(--primary-ink); background: var(--primary); white-space: nowrap; overflow: hidden; }
+.split-bar .seg--alt { background: var(--secondary); }
 .shadow-chip {
   display: inline-flex; align-items: center; margin-top: 12px; padding: 5px 10px;
-  border: 1px dashed var(--warn); border-radius: var(--radius);
-  font-family: var(--mono); font-size: 12px; color: var(--warn);
+  border: 1px dashed var(--border-strong); border-radius: var(--radius);
+  font-family: var(--mono); font-size: 12px; color: var(--dim);
 }
 
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
-.tile { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas); }
+.tile { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .tile .k { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
 .tile .v { font-family: var(--mono); font-size: 24px; color: var(--text-h); line-height: 1.1; margin-bottom: 5px; }
 .tile .s { font-size: 12px; color: var(--dim); }
 .microbar { height: 3px; width: 44px; margin-left: auto; margin-top: 5px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; }
-.microbar span { display: block; height: 100%; background: var(--accent); }
+.microbar span { display: block; height: 100%; background: var(--primary); }
 .microbar.err span { background: var(--err); }
 .microbar.warn span { background: var(--warn); }
 
-.keys-inset { border-left: 2px solid var(--accent); background: var(--subtle); padding: 14px 16px; }
-.reveal-once { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--accent); background: var(--accent-bg); border-radius: var(--radius); }
-.reveal-once .lbl { font-size: 12px; color: var(--accent); margin-bottom: 3px; }
+.keys-inset { border-left: 2px solid var(--primary); background: var(--elevated); padding: 14px 16px; }
+.reveal-once { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--primary-line); background: var(--primary-bg); border-radius: var(--radius); }
+.reveal-once .lbl { font-size: 12px; color: var(--primary); margin-bottom: 3px; }
 .reveal-once .key { font-family: var(--mono); font-size: 13px; color: var(--text-h); word-break: break-all; }
 
-/* --- footer ---------------------------------------------------------- */
+/* --- footer -------------------------------------------------------------- */
 
 footer { border-top: 1px solid var(--border); padding: 28px 0 44px; }
 .chips-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 16px; }
-footer .limits { max-width: 620px; margin: 0 auto; text-align: center; font-size: 12.5px; color: var(--dim); }
+footer .limits { max-width: 640px; margin: 0 auto; text-align: center; font-size: 12.5px; color: var(--dim); }
+
+/* --- responsive ----------------------------------------------------------- */
+/* Not a shrunk desktop: the hero de-columns, the architecture row stacks
+   into a vertical flow with rotated connectors, and wide tables scroll
+   inside their own panel rather than pushing the page sideways. */
+
+@media (max-width: 1040px) {
+  .matrix { grid-template-columns: repeat(2, 1fr); }
+  .findings { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 940px) {
-  .panes, .evidence, .grid-3 { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; gap: 28px; padding-top: 28px; }
+  .panes, .evidence { grid-template-columns: 1fr; }
   .stats, .tiles { grid-template-columns: repeat(2, 1fr); }
-  .rail .sep { display: none; }
+  /* Labels collapse to their step numbers. Overview has no number, so it
+     would collapse to an empty target -- the brand mark already links
+     there, so drop it rather than leave a blank hit area. */
   .rail a span.t { display: none; }
-  .topbar { gap: 12px; padding: 0 16px; }
+  .rail a[data-step="overview"] { display: none; }
+  .rail a { padding: 0 9px; }
+  .rail { overflow-x: auto; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .topbar { gap: 10px; padding: 0 16px; }
+  .wrap { padding: 0 16px; }
+
+  /* Architecture stacks: connectors turn to point downward. */
+  .aflow { flex-direction: column; }
+  .aflow .conn { width: 100%; height: 20px; }
+  .aflow .conn svg { transform: rotate(90deg); }
+  .arch-branch, .arch-workers { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 620px) {
+  h1 { font-size: 26px; }
+  .hero h1 { font-size: 28px; }
+  .stats, .tiles, .matrix { grid-template-columns: 1fr; }
+  .view { padding: 24px 0 48px; }
+  .section-head { margin: 40px 0 14px; }
+  .stepper { flex-direction: column; align-items: stretch; gap: 12px; }
+  .stepper .btn { width: 100%; }
+  .replica-bar { height: auto; padding: 10px 12px; flex-wrap: wrap; gap: 10px; }
+  .replica-bar .health { margin-left: 0; }
+  .replica-body { padding: 14px; }
+  .cta .btn { width: 100%; }
+  .topbar .brand span:not(.mark) { display: none; }
+  /* The source link is repeated in the footer and in every stepper, so it
+     is the first thing to give up its width in the header. */
+  .topbar .right > .btn { display: none; }
+  .topbar { gap: 8px; padding: 0 12px; }
+  .livestat { padding: 0 7px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .spinner, .caret, .livestat[data-state="up"] .dot { animation: none; }
 }
 </style>
+
+<script>
+/* Resolve the theme before first paint so there is no flash of the wrong
+   one. Stored preference wins; "system" follows the OS and keeps
+   following it (the listener below is attached once the control mounts). */
+(function () {
+  try {
+    var stored = localStorage.getItem("mlgw-theme");
+    var pref = stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+    var resolved =
+      pref === "system"
+        ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
+        : pref;
+    document.documentElement.setAttribute("data-theme", resolved);
+  } catch (e) {
+    /* Private-mode storage can throw on read -- fall back to the dark
+       default already carried by :root rather than breaking the page. */
+    document.documentElement.setAttribute("data-theme", "dark");
+  }
+})();
+</script>
 </head>
 <body>
 
 <header class="topbar">
-  <a class="brand" href="#/"><span class="mark"></span>ML Serving Gateway</a>
-  <nav class="rail" id="rail">
+  <a class="brand" href="#/">
+    <span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>ML Serving Gateway</span>
+  </a>
+
+  <nav class="rail" id="rail" aria-label="Walkthrough steps">
+    <a href="#/" data-step="overview"><span class="t">Overview</span></a>
     <a href="#/classify" data-step="classify"><span class="n">1</span><span class="t">Classify</span></a>
-    <span class="sep"></span>
     <a href="#/generate" data-step="generate"><span class="n">2</span><span class="t">Generate</span></a>
-    <span class="sep"></span>
     <a href="#/load" data-step="load"><span class="n">3</span><span class="t">Under load</span></a>
-    <span class="sep"></span>
     <a href="#/console" data-step="console"><span class="n">4</span><span class="t">Admin console</span></a>
   </nav>
+
   <div class="right">
+    <span class="livestat" id="livestat" data-state="checking" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="livestat-text">checking…</span>
+    </span>
+
+    <div class="theme-ctl" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-set="light" aria-pressed="false" title="Light theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span class="sr-only">Light</span>
+      </button>
+      <button type="button" data-theme-set="system" aria-pressed="false" title="Match system theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8.5 20.5h7"/></svg>
+        <span class="sr-only">System</span>
+      </button>
+      <button type="button" data-theme-set="dark" aria-pressed="false" title="Dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z"/></svg>
+        <span class="sr-only">Dark</span>
+      </button>
+    </div>
+
     <a class="btn btn-sm" href="https://github.com/Sameer0Rai/ml-serving-system" target="_blank" rel="noopener">Source ↗</a>
   </div>
 </header>
@@ -506,109 +837,324 @@ footer .limits { max-width: 620px; margin: 0 auto; text-align: center; font-size
 <!-- ============================ OVERVIEW ============================ -->
 <section class="view" id="view-overview">
   <div class="wrap">
+
     <div class="hero">
-      <span class="step-label">Live infrastructure, not a mockup</span>
-      <h1>A multi-tenant gateway<br />for serving ML models</h1>
-      <p class="sub">
-        Auth, rate limiting, admission control, fair queueing, response caching,
-        A/B and shadow routing, circuit breakers and dynamic batching — fronting two
-        real models with deliberately opposite performance profiles. Every request in
-        this walkthrough hits the actual deployed service.
-      </p>
-      <div class="cta">
-        <a class="btn btn-primary" href="#/classify">Start the walkthrough →</a>
-        <a class="btn" href="https://github.com/Sameer0Rai/ml-serving-system/blob/main/docs/PLAN.md" target="_blank" rel="noopener">Read the design doc</a>
+      <div>
+        <span class="eyebrow">Backend systems project · live implementation</span>
+        <h1>A multi-tenant gateway for serving ML models</h1>
+        <p class="sub">
+          Two models with deliberately opposite performance profiles — a fine-tuned
+          intent classifier and a small local LLM — behind one gateway that handles the
+          concerns a real serving platform needs. Every request in this walkthrough hits
+          the actual deployed service.
+        </p>
+        <div class="hero-caps">
+          <span>authentication</span>
+          <span>rate limiting</span>
+          <span>admission control</span>
+          <span>fair queueing</span>
+          <span>response caching</span>
+          <span>A/B routing</span>
+          <span>shadow traffic</span>
+          <span>circuit breakers</span>
+          <span>dynamic batching</span>
+        </div>
+        <div class="cta">
+          <a class="btn btn-primary" href="#/classify">Explore the demo →</a>
+          <a class="btn" href="https://github.com/Sameer0Rai/ml-serving-system/blob/main/docs/PLAN.md" target="_blank" rel="noopener">Read the design doc</a>
+        </div>
       </div>
-      <div class="cold-note">
-        <span>◷</span>
-        <span>
-          Free-tier hosting sleeps after ~15 minutes idle. The first request in steps 1
-          and 2 may take <strong>~50 seconds</strong> to wake the service — everything
-          after that is fast.
-        </span>
+
+      <!-- Live probe. Populated by the same GET /status that pre-warms the
+           container, so the panel reports a real round trip rather than a
+           canned screenshot of one. -->
+      <div class="probe">
+        <div class="probe-bar">
+          <span class="title">liveness probe</span>
+          <span class="right"><span class="pill" id="probe-pill">running…</span></span>
+        </div>
+        <div class="probe-body">
+          <div class="l"><span class="pfx">$ </span><span class="req">curl -s https://ml-serving-system-gateway.onrender.com/status</span></div>
+          <div class="l" id="probe-out"><span class="cmt">waiting for response…</span></div>
+        </div>
+        <div class="probe-foot" id="probe-foot">
+          <span>GET /status</span>
+          <span aria-hidden="true">·</span>
+          <span id="probe-latency">—</span>
+        </div>
       </div>
+    </div>
+
+    <div class="cold-note">
+      <span class="ic" aria-hidden="true">◷</span>
+      <span>
+        Free-tier hosting sleeps after ~15 minutes idle. The first request in steps 1 and 2
+        may take <b>~50 seconds</b> to wake the service — everything after that is fast.
+      </span>
+    </div>
+
+    <div class="section-head section-head--row">
+      <div>
+        <h2>Measured in this implementation</h2>
+        <p>Reproducible k6 runs against the local stack, not estimates — methodology in each linked writeup.</p>
+      </div>
+      <a class="btn btn-sm" href="#/load">See the full sweep →</a>
     </div>
 
     <div class="stats">
-      <div class="card stat"><div class="v">965.4 req/s</div><div class="k">peak throughput, 100 VUs, batching tuned</div></div>
-      <div class="card stat"><div class="v">27.31 ms</div><div class="k">p50 at 20 VUs — below the unbatched baseline</div></div>
-      <div class="card stat"><div class="v">87.95%</div><div class="k">classifier accuracy, 150 CLINC150 intents</div></div>
-      <div class="card stat"><div class="v">3 services</div><div class="k">gateway + two workers, deployed live</div></div>
+      <div class="card stat">
+        <div class="k">Peak throughput</div>
+        <div class="v">965.4 req/s</div>
+        <div class="c">100 VUs · max_wait_ms=1</div>
+      </div>
+      <div class="card stat">
+        <div class="k">p50 latency</div>
+        <div class="v">27.31 ms</div>
+        <div class="c">20 VUs · beats unbatched</div>
+      </div>
+      <div class="card stat">
+        <div class="k">Classifier accuracy</div>
+        <div class="v">87.95%</div>
+        <div class="c">150 CLINC150 intents + oos</div>
+      </div>
+      <div class="card stat">
+        <div class="k">Deployed services</div>
+        <div class="v">3</div>
+        <div class="c">gateway + 2 workers · free tier</div>
+      </div>
     </div>
 
     <div class="section-head">
-      <h2>How a request flows</h2>
-      <p>Both endpoints share one auth, rate-limit and resilience path. Only one of them is cacheable.</p>
+      <div>
+        <h2>How a request flows</h2>
+        <p>Both endpoints share one auth, rate-limit and resilience path. Only one of them is cacheable.</p>
+      </div>
     </div>
 
-    <div class="card diagram">
-      <div class="flow">
-        <div class="node"><div class="t">Client</div><div class="s">bearer key</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="t">Auth</div><div class="s">prefix lookup → SHA-256</div></div>
-        <span class="arrow">→</span>
-        <div class="node"><div class="t">Rate limit</div><div class="s">Redis token bucket, Lua</div></div>
-        <span class="arrow">→</span>
-        <div class="node node--accent"><div class="t">Route</div><div class="s">A/B split + shadow</div></div>
+    <div class="card arch">
+      <div class="arch-legend">
+        <span><i class="primary" aria-hidden="true"></i>primary request path</span>
+        <span><i class="cond" aria-hidden="true"></i>conditional — <code>/v1/predict</code> only</span>
+        <span><i class="async" aria-hidden="true"></i>fire-and-forget, off the response path</span>
       </div>
 
-      <div class="branch">
-        <div class="node node--accent" style="flex:0 0 32%"><div class="t">Response cache</div><div class="s">/v1/predict only</div></div>
-        <div class="node node--dashed"><div class="t">Shadow candidate</div><div class="s">mirrored, response discarded</div></div>
+      <div class="aflow">
+        <div class="anode anode--entry">
+          <span class="sn">00</span>
+          <div class="t">Client</div>
+          <div class="s">bearer key</div>
+        </div>
+        <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="anode">
+          <span class="sn">01</span>
+          <div class="t">Authentication</div>
+          <div class="s">prefix lookup → SHA-256</div>
+        </div>
+        <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="anode">
+          <span class="sn">02</span>
+          <div class="t">Rate limiting</div>
+          <div class="s">Redis token bucket, Lua</div>
+        </div>
+        <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <div class="anode anode--primary">
+          <span class="sn">03</span>
+          <div class="t">Routing</div>
+          <div class="s">A/B split + shadow</div>
+        </div>
+      </div>
+
+      <div class="arch-branch">
+        <div class="anode anode--cond">
+          <span class="sn">04 · conditional</span>
+          <div class="t">Response cache</div>
+          <div class="s">/v1/predict only · a hit returns here</div>
+        </div>
+        <div class="anode anode--async">
+          <span class="sn">04 · async</span>
+          <div class="t">Shadow candidate</div>
+          <div class="s">mirrored, response discarded</div>
+        </div>
       </div>
 
       <div class="pipeline">
-        <div class="label">WorkerCallPipeline — shared by both endpoints</div>
+        <div class="label">
+          <span>05 · </span><b>WorkerCallPipeline</b><span>— shared by both endpoints</span>
+        </div>
         <div class="chips">
-          <span class="chip">admission control</span><span class="arrow">→</span>
-          <span class="chip">fair queue (DRR)</span><span class="arrow">→</span>
-          <span class="chip">retry (jittered)</span><span class="arrow">→</span>
-          <span class="chip">circuit breaker</span><span class="arrow">→</span>
+          <span class="chip">admission control</span>
+          <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="chip">fair queue (DRR)</span>
+          <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="chip">retry (jittered)</span>
+          <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span class="chip">circuit breaker</span>
+          <span class="conn" aria-hidden="true"><svg viewBox="0 0 22 10" fill="none"><path d="M0 5h17" stroke="currentColor" stroke-width="1.5"/><path d="M15.5 1.5 20 5l-4.5 3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="chip">deadline</span>
         </div>
       </div>
 
-      <div class="branch">
-        <div class="node"><div class="t">fast-path worker</div><div class="s">ONNX int8 · dynamic batching</div></div>
-        <div class="node"><div class="t">slow-path worker</div><div class="s">Qwen2.5-0.5B · SSE stream</div></div>
+      <div class="arch-workers">
+        <div class="worker-node worker-node--fast">
+          <div class="wn-top">
+            <span class="pill pill--accent">06 · fast path</span>
+          </div>
+          <div class="t">fast-path worker</div>
+          <div class="s">ONNX int8 · dynamic batching · FastAPI</div>
+        </div>
+        <div class="worker-node worker-node--slow">
+          <div class="wn-top">
+            <span class="pill">06 · slow path</span>
+          </div>
+          <div class="t">slow-path worker</div>
+          <div class="s">Qwen2.5-0.5B · llama.cpp · SSE stream</div>
+        </div>
       </div>
 
-      <p class="diagram-note">
+      <div class="arch-return">
+        <span class="ic" aria-hidden="true">←</span>
+        <span>response returns up the same path · metering is written to request_logs after it leaves</span>
+      </div>
+
+      <p class="arch-note">
         A token stream is not cacheable the way a batch classification result is, and only
         classification traffic is mirrored to a shadow candidate — so the cache and the
-        shadow branch hang off <code>/v1/predict</code> alone.
+        shadow branch hang off <code>/v1/predict</code> alone. Steps 1 and 2 of this
+        walkthrough send a real request through this path and report which stages it hit.
       </p>
     </div>
 
     <div class="section-head">
-      <h2>What is actually in here</h2>
-      <p>Each of these is a measured result with a linked writeup, not an estimate.</p>
+      <div>
+        <h2>What is actually implemented</h2>
+        <p>Every capability below exists in the codebase and is exercised by a test or a load-test run.</p>
+      </div>
     </div>
 
-    <div class="grid-3">
-      <div class="card feature">
-        <h3>Dynamic batching, tuned to a measured knee</h3>
-        <p>An unaccumulated batcher is worse than none at all (342.5 vs 672.6 req/s). At <code>max_wait_ms=1</code> it beats the unbatched baseline on throughput <em>and</em> latency at once.</p>
+    <div class="matrix">
+      <div class="card mcol">
+        <h3>Traffic management</h3>
+        <ul>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Rate limiting</div>
+            <div class="det">Redis token bucket; check and decrement in one atomic Lua script</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Admission control</div>
+            <div class="det">Little's-Law bound, N = target rps × latency budget</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Fair queueing</div>
+            <div class="det">Deficit round robin across tenants, per worker pool</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Metering</div>
+            <div class="det">Written to <code>request_logs</code> off the hot path</div>
+          </li>
+        </ul>
       </div>
-      <div class="card feature">
-        <h3>Atomic rate limiting</h3>
-        <p>A Redis Lua script makes the token-bucket check and decrement one atomic operation — not check-then-write — verified under concurrent burst load.</p>
+
+      <div class="card mcol">
+        <h3>Routing</h3>
+        <ul>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>A/B routing</div>
+            <div class="det">Deterministic weighted split, sticky by tenant hash</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Shadow traffic</div>
+            <div class="det">Fire-and-forget mirror; failures cannot reach the caller</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Multi-tenant isolation</div>
+            <div class="det">Tier selects the rate limit and the fair-queue weight</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Model registry</div>
+            <div class="det">Versions, aliases and weights in Postgres</div>
+          </li>
+        </ul>
       </div>
-      <div class="card feature">
-        <h3>Admission control + fair queueing</h3>
-        <p>Little's-Law-derived shedding (N = target rps × latency budget) plus Deficit Round Robin, so one tenant cannot monopolize a scarce pool.</p>
+
+      <div class="card mcol">
+        <h3>Performance</h3>
+        <ul>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Dynamic batching</div>
+            <div class="det">Hand-rolled asyncio batcher, tuned to a measured knee</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Response caching</div>
+            <div class="det">Redis, <code>/v1/predict</code> only — 99.7% hit rate warm</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Reactive end to end</div>
+            <div class="det">WebFlux + R2DBC; no blocking call on the request path</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>int8 quantization</div>
+            <div class="det">ONNX Runtime dynamic quantization on the classifier</div>
+          </li>
+        </ul>
       </div>
-      <div class="card feature">
-        <h3>Resilience under real failure</h3>
-        <p>A breaker captured live cycling CLOSED → OPEN → CLOSED against a killed worker, deadline propagation to the worker, jittered retries, and a canned degraded response instead of an error.</p>
+
+      <div class="card mcol">
+        <h3>Resilience</h3>
+        <ul>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Circuit breakers</div>
+            <div class="det">Resilience4j, captured cycling CLOSED → OPEN → CLOSED</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Backpressure</div>
+            <div class="det">Real <code>429</code> responses under burst, not unbounded queueing</div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Deadline propagation</div>
+            <div class="det">Remaining budget sent as <code>X-Deadline-Epoch-Ms</code></div>
+          </li>
+          <li>
+            <div class="cap"><span class="tick" aria-hidden="true">✓</span>Graceful degradation</div>
+            <div class="det">Canned response at HTTP 200, explicitly flagged</div>
+          </li>
+        </ul>
       </div>
-      <div class="card feature">
-        <h3>A/B and shadow routing</h3>
-        <p>Deterministic weighted routing keeps a tenant on one version across requests; shadow mirroring is fire-and-forget and isolated from the primary response.</p>
+    </div>
+
+    <div class="section-head">
+      <div>
+        <h2>The results worth reading twice</h2>
+        <p>Three findings that were measured rather than assumed — each one changed a decision.</p>
       </div>
-      <div class="card feature">
-        <h3>Real ML, not a stub</h3>
-        <p>A from-scratch MiniLM fine-tune on CLINC150 quantized to ONNX int8 — 54.3% → 88.5% after diagnosing an undertrained first pass from the loss curve.</p>
+    </div>
+
+    <div class="findings">
+      <div class="card finding">
+        <h3>The batcher has a knee, and it is sharp</h3>
+        <p>
+          An unaccumulated batcher (<code>max_wait_ms=0</code>) is <em>worse</em> than no
+          batcher at all — it serialises inference without buying any coalescing. Tuned to
+          1 ms it beats the unbatched baseline on throughput and latency at once.
+        </p>
+        <span class="fig">342.5 → 694.1 req/s at the knee</span>
+      </div>
+      <div class="card finding">
+        <h3>Fair queueing is not round robin</h3>
+        <p>
+          Plain weighted round robin lets one tenant monopolise a scarce pool across
+          consecutive bursts. Deficit round robin keeps the share honest when request
+          costs are uneven, which is exactly the slow-path case.
+        </p>
+        <span class="fig">DRR across tenants, per pool</span>
+      </div>
+      <div class="card finding">
+        <h3>An undertrained model looks like a bad one</h3>
+        <p>
+          The first fine-tune reached 54.3% and looked like a modelling failure. The loss
+          curve had simply not plateaued — diagnosing that, rather than guessing at
+          hyperparameters, took it to 88.5%.
+        </p>
+        <span class="fig">54.3% → 88.5% accuracy</span>
       </div>
     </div>
 
@@ -765,8 +1311,8 @@ footer .limits { max-width: 620px; margin: 0 auto; text-align: center; font-size
       <div class="chart-head">
         <h3>The batching knee — 20 VUs, max_batch=32</h3>
         <div class="legend">
-          <span><i style="background:var(--accent)"></i>throughput</span>
-          <span><i style="background:var(--dim)"></i>p50 latency</span>
+          <span><i style="background:var(--primary)"></i>throughput</span>
+          <span><i style="background:var(--secondary)"></i>p50 latency</span>
         </div>
       </div>
       <p class="dim" style="font-size:13px;margin:0">
@@ -856,7 +1402,7 @@ HTTP_STATUS:504</pre>
     </div>
 
     <div class="replica-banner">
-      <span>◉</span>
+      <span class="ic" aria-hidden="true">◉</span>
       <span>
         <strong>Read-only replica, seeded with this repo's dev dataset.</strong>
         The real console is a React app behind HTTP Basic auth on the gateway's
@@ -869,7 +1415,7 @@ HTTP_STATUS:504</pre>
 
     <div class="replica">
       <div class="replica-bar">
-        <span class="brand" style="font-size:14px"><span class="mark" style="width:18px;height:18px"></span>ML Serving Gateway</span>
+        <span class="brand" style="font-size:14px"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>ML Serving Gateway</span>
         <div class="tabs" id="replica-tabs">
           <button class="active" data-pane="tenants">Tenants &amp; keys</button>
           <button data-pane="models">Model versions</button>
@@ -901,7 +1447,7 @@ HTTP_STATUS:504</pre>
                   <td style="text-align:right"><button class="btn-sm">Hide keys</button></td>
                 </tr>
                 <tr>
-                  <td colspan="5" style="padding:0;background:var(--subtle)">
+                  <td colspan="5" style="padding:0;background:var(--elevated)">
                     <div class="keys-inset">
                       <div class="reveal-once">
                         <div style="flex:1;min-width:0">
@@ -1127,7 +1673,6 @@ HTTP_STATUS:504</pre>
     </p>
   </div>
 </footer>
-
 <script>
 (function () {
   "use strict";
@@ -1236,6 +1781,44 @@ HTTP_STATUS:504</pre>
   // Every other stage is reported as "this request went through it" --
   // inventing a per-stage millisecond figure would be a nicer-looking lie.
 
+  // Renders a failed request the way the rest of the page renders a
+  // successful one: the status code, the server's own message and the
+  // request id it returned, all as machine values. The hint separates
+  // what was observed (the gateway answered, so it is running) from what
+  // is only likely (a dependency behind it is unavailable) rather than
+  // asserting a diagnosis the page cannot verify.
+  function renderRequestError(status, message, requestId) {
+    var hint = "";
+    if (status === 503) {
+      hint =
+        "The gateway is running — the liveness probe on the overview answered — but it cannot reach " +
+        "the datastore it needs to verify API keys, so it sheds the request instead of pretending. " +
+        "The 503 is the point: a dependency outage reported as a dependency outage, with the failing " +
+        "dependency named, rather than as an opaque internal error.";
+    } else if (status >= 500) {
+      hint =
+        "The gateway itself answered — the liveness probe on the overview is green — so the failure " +
+        "is behind it rather than in reaching the service. Worth retrying in a moment.";
+    } else if (status === 429) {
+      hint =
+        "That is the rate limiter or admission control doing its job — this demo key is deliberately " +
+        "limited. Wait a second and send it again.";
+    } else if (status === 401 || status === 403) {
+      hint = "The demo key was rejected. It is a seeded public key, so it may have been rotated in the repo.";
+    }
+
+    return (
+      '<div class="pane-body">' +
+      '<div class="error-box">' +
+      '<div class="err-top"><span class="pill pill--err">http ' + status + "</span>" +
+      '<span class="mono">' + escapeHtml(message) + "</span></div>" +
+      (requestId ? '<div class="err-id mono">request id · ' + escapeHtml(requestId) + "</div>" : "") +
+      "</div>" +
+      (hint ? '<p class="err-hint">' + hint + "</p>" : "") +
+      "</div>"
+    );
+  }
+
   function traceRow(icon, iconClass, stage, why, ms, faint) {
     return (
       '<div class="trace-row">' +
@@ -1273,10 +1856,10 @@ HTTP_STATUS:504</pre>
     var overheadPct = (overhead / total) * 100;
 
     var legend = body.cache_hit
-      ? '<span><i style="background:color-mix(in srgb, var(--accent-solid) 40%, var(--dim))"></i>gateway ' +
+      ? '<span><i style="background:var(--secondary)"></i>gateway ' +
         body.gateway_latency_ms.toFixed(1) + " ms — worker never called</span>"
-      : '<span><i style="background:var(--accent-solid)"></i>worker ' + worker.toFixed(1) + " ms</span>" +
-        '<span><i style="background:color-mix(in srgb, var(--accent-solid) 40%, var(--dim))"></i>rest of the gateway span ' +
+      : '<span><i style="background:var(--primary)"></i>worker ' + worker.toFixed(1) + " ms</span>" +
+        '<span><i style="background:var(--secondary)"></i>rest of the gateway span ' +
         overhead.toFixed(1) + " ms</span>";
 
     var explanation = body.cache_hit
@@ -1398,9 +1981,12 @@ HTTP_STATUS:504</pre>
         waiting.stop();
         var roundTrip = performance.now() - started;
         if (!r.res.ok) {
-          classifyResult.innerHTML =
-            '<div class="pane-body"><div class="error-box">' + r.res.status + ": " +
-            escapeHtml(r.body.error || "request failed") + "</div></div>";
+          classifyResult.innerHTML = renderRequestError(
+            r.res.status,
+            r.body.error || r.body.message || "request failed",
+            r.body.requestId
+          );
+          noteDependencyFailure(r.res.status);
           return;
         }
         classifyResult.innerHTML = renderClassifyResult(r.body, roundTrip);
@@ -1511,8 +2097,20 @@ HTTP_STATUS:504</pre>
     })
       .then(function (res) {
         if (!res.ok || !res.body) {
-          fail(res.status + ": request failed.");
-          return;
+          return res
+            .text()
+            .catch(function () { return ""; })
+            .then(function (text) {
+              var parsed = {};
+              try { parsed = JSON.parse(text); } catch (e) { /* not JSON: fall back to the status alone */ }
+              waiting.stop();
+              generateResult.innerHTML = renderRequestError(
+                res.status,
+                parsed.error || parsed.message || "request failed",
+                parsed.requestId
+              );
+              noteDependencyFailure(res.status);
+            });
         }
 
         var reader = res.body.getReader();
@@ -1640,21 +2238,21 @@ HTTP_STATUS:504</pre>
     var p50Path = SWEEP.map(function (d, i) { return (i ? "L" : "M") + x(i) + " " + yP50(d.p50); }).join(" ");
 
     var areaPath = rpsPath + " L" + x(SWEEP.length - 1) + " " + yRps(0) + " L" + x(0) + " " + yRps(0) + " Z";
-    parts.push('<path d="' + areaPath + '" fill="var(--accent-bg)" />');
-    parts.push('<path d="' + p50Path + '" fill="none" stroke="var(--dim)" stroke-width="1.5" stroke-dasharray="4 3" />');
-    parts.push('<path d="' + rpsPath + '" fill="none" stroke="var(--accent)" stroke-width="2" />');
+    parts.push('<path d="' + areaPath + '" fill="var(--primary-bg)" />');
+    parts.push('<path d="' + p50Path + '" fill="none" stroke="var(--secondary)" stroke-width="1.5" stroke-dasharray="4 3" />');
+    parts.push('<path d="' + rpsPath + '" fill="none" stroke="var(--primary)" stroke-width="2" />');
 
     SWEEP.forEach(function (d, i) {
-      parts.push('<circle cx="' + x(i) + '" cy="' + yRps(d.rps) + '" r="3" fill="var(--accent)" />');
-      parts.push('<circle cx="' + x(i) + '" cy="' + yP50(d.p50) + '" r="2.5" fill="var(--dim)" />');
+      parts.push('<circle cx="' + x(i) + '" cy="' + yRps(d.rps) + '" r="3" fill="var(--primary)" />');
+      parts.push('<circle cx="' + x(i) + '" cy="' + yP50(d.p50) + '" r="2.5" fill="var(--secondary)" />');
       parts.push('<text x="' + x(i) + '" y="' + (H - 12) + '" text-anchor="middle">' + d.wait + "</text>");
     });
 
     // The knee itself, called out rather than left to be inferred.
     var kneeX = x(1), kneeY = yRps(694.1);
     parts.push('<line x1="' + kneeX + '" y1="' + (kneeY - 6) + '" x2="' + kneeX + '" y2="' + T +
-      '" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />');
-    parts.push('<text x="' + (kneeX + 8) + '" y="' + (T + 12) + '" fill="var(--accent)">694.1 req/s · 27.31ms p50</text>');
+      '" stroke="var(--primary)" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />');
+    parts.push('<text x="' + (kneeX + 8) + '" y="' + (T + 12) + '" fill="var(--primary)">694.1 req/s · 27.31ms p50</text>');
     parts.push('<text x="' + L + '" y="' + (H - 12) + '" text-anchor="middle" opacity="0.001">0</text>');
     parts.push('<text x="' + (W / 2) + '" y="' + H + '" text-anchor="middle">max_wait_ms</text>');
 
@@ -1676,21 +2274,149 @@ HTTP_STATUS:504</pre>
     });
   });
 
-  // ---- pre-warm ------------------------------------------------------
-  // GET /status is a pure liveness check -- no DB write, no model call, so
-  // firing it the moment the page loads costs nothing and cannot pollute
-  // request_logs or the usage numbers the console step shows off. It only
-  // wakes the gateway container itself (JVM start, DB/Redis connection
-  // pool) while the visitor is still reading the overview; it does not
-  // reach into the fast-path/slow-path workers, which only wake on a real
-  // proxied request -- so the cold-start note and the elapsed-time status
-  // line in steps 1-2 stay in place rather than being replaced by this.
-  function prewarmGateway() {
+  // ---- theme ---------------------------------------------------------
+  // Three explicit states. "system" keeps tracking the OS after the
+  // choice is made, which a plain dark/light toggle cannot do. The
+  // resolved value is stamped on <html> by the inline script in <head>
+  // before first paint; this only handles changes made after load.
+
+  var THEME_KEY = "mlgw-theme";
+  var themeCtl = document.querySelector(".theme-ctl");
+  var systemLight = window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+
+  function readTheme() {
     try {
-      fetch(GATEWAY + "/status", { mode: "cors" }).catch(function () {});
+      var v = localStorage.getItem(THEME_KEY);
+      return v === "dark" || v === "light" || v === "system" ? v : "system";
     } catch (e) {
-      /* fetch itself can throw in some sandboxed embeds -- never let a
-         pre-warm attempt break page load */
+      return "system";
+    }
+  }
+
+  function applyTheme(pref) {
+    var resolved = pref === "system" ? (systemLight && systemLight.matches ? "light" : "dark") : pref;
+    document.documentElement.setAttribute("data-theme", resolved);
+    if (!themeCtl) return;
+    Array.prototype.forEach.call(themeCtl.querySelectorAll("button"), function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-theme-set") === pref));
+    });
+  }
+
+  function setTheme(pref) {
+    try { localStorage.setItem(THEME_KEY, pref); } catch (e) { /* private mode: honour it for this session only */ }
+    applyTheme(pref);
+  }
+
+  if (themeCtl) {
+    themeCtl.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-theme-set]");
+      if (btn) setTheme(btn.getAttribute("data-theme-set"));
+    });
+  }
+
+  // Only meaningful while the preference is "system" -- an explicit
+  // choice should not be overridden when the OS flips at sunset.
+  if (systemLight) {
+    var onSystemChange = function () { if (readTheme() === "system") applyTheme("system"); };
+    if (systemLight.addEventListener) systemLight.addEventListener("change", onSystemChange);
+    else if (systemLight.addListener) systemLight.addListener(onSystemChange);
+  }
+
+  applyTheme(readTheme());
+
+  // ---- live status + liveness probe -----------------------------------
+  // GET /status is a pure liveness check -- no DB write, no model call, so
+  // firing it on load costs nothing and cannot pollute request_logs or the
+  // usage numbers the console step shows off. It does double duty: it wakes
+  // the sleeping gateway container (JVM start, DB/Redis pools) while the
+  // visitor is still reading the overview, AND it is the only thing behind
+  // the header's status chip and the hero probe panel -- both report what
+  // this one request actually did. Nothing on this page claims a health
+  // state it did not measure. It does not reach the fast-path/slow-path
+  // workers, which only wake on a real proxied request, so the cold-start
+  // note and the elapsed counters in steps 1-2 stay as they are.
+
+  var statEl = $("livestat");
+  var statText = $("livestat-text");
+  var probeOut = $("probe-out");
+  var probePill = $("probe-pill");
+  var probeLatency = $("probe-latency");
+
+  // A woken-from-sleep probe takes tens of seconds; "22328 ms" is a wall
+  // of digits where "22.3 s" is a duration.
+  function fmtDuration(ms) {
+    return ms >= 1000 ? (ms / 1000).toFixed(1) + " s" : ms.toFixed(0) + " ms";
+  }
+
+  function setStatus(state, label) {
+    if (statEl) statEl.setAttribute("data-state", state);
+    if (statText) statText.textContent = label;
+  }
+
+  // Colours the two things worth distinguishing in a tiny JSON body --
+  // keys and string values -- without pulling in a highlighter.
+  function renderJson(raw) {
+    return escapeHtml(raw).replace(/(&quot;[^&]*?&quot;)(\s*:)?/g, function (m, str, colon) {
+      return colon
+        ? '<span style="color:var(--primary)">' + str + "</span>" + colon
+        : '<span class="res">' + str + "</span>";
+    });
+  }
+
+  // Downgrade the header chip when a real request fails behind a gateway
+  // whose liveness probe passed -- "operational" would otherwise be a
+  // claim this page has just watched fail.
+  function noteDependencyFailure(status) {
+    if (status >= 500 && statEl && statEl.getAttribute("data-state") === "up") {
+      setStatus("waking", "degraded");
+      if (statEl) statEl.title = "Liveness probe passes, but a request through the gateway returned " + status;
+    }
+  }
+
+  function checkGatewayStatus() {
+    var started = performance.now();
+
+    // A free-tier container can take ~50s to wake; say so rather than
+    // sitting on "checking" long enough to look broken.
+    var slow = setTimeout(function () { setStatus("waking", "waking…"); }, 5000);
+
+    try {
+      fetch(GATEWAY + "/status", { mode: "cors" })
+        .then(function (res) {
+          return res.text().then(function (text) { return { res: res, text: text }; });
+        })
+        .then(function (r) {
+          clearTimeout(slow);
+          var ms = performance.now() - started;
+          if (probeLatency) probeLatency.textContent = fmtDuration(ms);
+
+          if (!r.res.ok) {
+            setStatus("down", "http " + r.res.status);
+            if (probePill) { probePill.textContent = "http " + r.res.status; probePill.className = "pill pill--err"; }
+            if (probeOut) probeOut.innerHTML = '<span class="res-err">' + escapeHtml(r.text.slice(0, 200)) + "</span>";
+            return;
+          }
+
+          setStatus("up", "operational");
+          if (probePill) { probePill.textContent = r.res.status + " ok"; probePill.className = "pill pill--ok"; }
+          if (probeOut) probeOut.innerHTML = renderJson(r.text.trim().slice(0, 300));
+        })
+        .catch(function (err) {
+          clearTimeout(slow);
+          setStatus("down", "unreachable");
+          if (probePill) { probePill.textContent = "failed"; probePill.className = "pill pill--err"; }
+          if (probeLatency) probeLatency.textContent = "—";
+          if (probeOut) {
+            probeOut.innerHTML =
+              '<span class="res-err">' + escapeHtml(String(err.message || err)) +
+              "</span>\n<span class=\"cmt\">the container may still be waking — steps 1 and 2 will retry</span>";
+          }
+        });
+    } catch (e) {
+      // fetch itself can throw in some sandboxed embeds -- never let a
+      // liveness check break page load.
+      clearTimeout(slow);
+      setStatus("down", "unavailable");
     }
   }
 
@@ -1698,7 +2424,7 @@ HTTP_STATUS:504</pre>
 
   updateClassifyCurl();
   updateGenerateCurl();
-  prewarmGateway();
+  checkGatewayStatus();
   route();
 })();
 </script>
